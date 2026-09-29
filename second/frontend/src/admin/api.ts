@@ -1,4 +1,3 @@
-import { mockMovies } from './mockMovies'
 import type { AdminMovie, MovieFieldErrors, MovieInput } from './types'
 
 export class AdminApiError extends Error {
@@ -12,59 +11,49 @@ export class AdminApiError extends Error {
   }
 }
 
-// API接続前は、メモリ上の仮データで読み書きする。
-let movies = mockMovies.map((movie) => ({ ...movie }))
-let nextId = 200
+const BASE = '/api/admin/movies'
 
-const wait = () => new Promise((resolve) => setTimeout(resolve, 300))
-
-function toMovie(id: string, input: MovieInput, base?: AdminMovie): AdminMovie {
-  return {
-    id,
-    title: input.title.trim(),
-    titleEn: base?.titleEn ?? '',
-    rating: input.rating,
-    durationMin: input.durationMin,
-    genre: input.genre,
-    director: input.director.trim(),
-    cast: input.cast,
-    synopsis: input.synopsis,
-    posterUrl: input.poster ? URL.createObjectURL(input.poster) : (base?.posterUrl ?? ''),
-    screeningStartDate: input.screeningStartDate,
-    status: input.status,
-    updatedAt: new Date().toISOString(),
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(path, init)
+  } catch {
+    throw new AdminApiError('サーバーに接続できませんでした。通信環境を確認してください。')
   }
+
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { error?: string; fields?: MovieFieldErrors } | null
+    throw new AdminApiError(body?.error || '処理に失敗しました。時間をおいて再度お試しください。', response.status, body?.fields ?? {})
+  }
+  if (response.status === 204) return undefined as T
+  return (await response.json()) as T
 }
 
-export async function listMovies(): Promise<AdminMovie[]> {
-  await wait()
-  return [...movies]
+// 入力値は JSON の "data"、ポスター画像は "poster" として multipart で送る。
+function toFormData(input: MovieInput) {
+  const { poster, ...data } = input
+  const form = new FormData()
+  form.append('data', JSON.stringify(data))
+  if (poster) form.append('poster', poster)
+  return form
 }
 
-export async function getMovie(id: string): Promise<AdminMovie> {
-  await wait()
-  const movie = movies.find((item) => item.id === id)
-  if (!movie) throw new AdminApiError('映画が見つかりません', 404)
-  return movie
+export function listMovies() {
+  return request<AdminMovie[]>(BASE)
 }
 
-export async function createMovie(input: MovieInput): Promise<AdminMovie> {
-  await wait()
-  const movie = toMovie(`M${nextId++}`, input)
-  movies = [movie, ...movies]
-  return movie
+export function getMovie(id: string) {
+  return request<AdminMovie>(`${BASE}/${encodeURIComponent(id)}`)
 }
 
-export async function updateMovie(id: string, input: MovieInput): Promise<AdminMovie> {
-  await wait()
-  const base = movies.find((item) => item.id === id)
-  if (!base) throw new AdminApiError('映画が見つかりません', 404)
-  const movie = toMovie(id, input, base)
-  movies = movies.map((item) => (item.id === id ? movie : item))
-  return movie
+export function createMovie(input: MovieInput) {
+  return request<AdminMovie>(BASE, { method: 'POST', body: toFormData(input) })
 }
 
-export async function deleteMovie(id: string): Promise<void> {
-  await wait()
-  movies = movies.filter((item) => item.id !== id)
+export function updateMovie(id: string, input: MovieInput) {
+  return request<AdminMovie>(`${BASE}/${encodeURIComponent(id)}`, { method: 'PUT', body: toFormData(input) })
+}
+
+export function deleteMovie(id: string) {
+  return request<void>(`${BASE}/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }

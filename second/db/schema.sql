@@ -164,7 +164,9 @@ CREATE TABLE movies (
     genre                 TEXT,
     screening_start_date  TEXT    NOT NULL
                           CHECK (screening_start_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
-    created_at            TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+    -- 管理画面で設定する上映状態（now: 上映中 / coming: 公開予定 / ended: 公開終了）
+    status                TEXT    NOT NULL DEFAULT 'now' CHECK (status IN ('now', 'coming', 'ended')),
+    created_at           TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     updated_at            TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 

@@ -30,6 +30,11 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
+	movieStore, err := newMovieStore(memberStore.db)
+	if err != nil {
+		panic(err)
+	}
+	posters := posterStorage{dir: getEnv("POSTER_UPLOAD_DIR", filepath.Join(filepath.Dir(memberDBPath), "uploads", "posters"))}
 
 	router.GET("/", func(c *gin.Context) {
 		serveFrontend(c, frontendDist)
@@ -48,7 +53,11 @@ func main() {
 
 		registerMemberRoutes(api, memberStore)
 		registerReservationRoutes(api, reservationStore, memberStore)
+		// TODO: 管理者の認証を入れるまでは、誰でも作品を登録・更新・削除できる。
+		registerMovieAdminRoutes(api, movieStore, posters)
 	}
+
+	router.Static(strings.TrimSuffix(posterPublicPathPrefix, "/"), posters.dir)
 
 	router.Static("/assets", filepath.Join(frontendDist, "assets"))
 	router.Static("/css", filepath.Join(frontendDist, "css"))
