@@ -4,7 +4,7 @@ import type { MovieStatus } from '../types'
 export function StatusBadge({ status }: { status: MovieStatus }) {
   return (
     <span className={`admin-badge admin-badge--${status}`}>
-      <img src={`/assets/admin/badge-dot-${status}.svg`} width={6} height={6} alt="" />
+      <span className="admin-badge__dot" aria-hidden="true" />
       {STATUS_LABELS[status]}
     </span>
   )

@@ -60,7 +60,7 @@ export function DashboardPage() {
             {STATUS_OPTIONS.map((option) => (
               <div key={option.value} className="admin-card admin-stat">
                 <p className="admin-stat__label">
-                  <img src={`/assets/admin/stat-dot-${option.value}.svg`} width={8} height={8} alt="" />
+                  <span className={`admin-stat__dot admin-stat__dot--${option.value}`} aria-hidden="true" />
                   <span className="admin-stat__ja">{option.label}</span>
                   <span className="admin-stat__en">{option.en}</span>
                 </p>

@@ -83,7 +83,7 @@ export function MovieListPage() {
 
       <div className="admin-toolbar">
         <label className="admin-search">
-          <img src="/assets/admin/search-icon.svg" width={12} height={12} alt="" />
+          <span className="admin-search__icon" aria-hidden="true" />
           <span className="admin-visually-hidden">映画を検索</span>
           <input
             type="search"

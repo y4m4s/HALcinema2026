@@ -334,9 +334,12 @@ body.admin-page::after {
   white-space: nowrap;
 }
 
-.admin-badge img {
-  display: block;
+.admin-badge__dot {
   flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
 .admin-badge--now {
@@ -394,6 +397,25 @@ body.admin-page::after {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.admin-stat__dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.admin-stat__dot--now {
+  background: var(--admin-green);
+}
+
+.admin-stat__dot--coming {
+  background: var(--accent2);
+}
+
+.admin-stat__dot--ended {
+  background: var(--text2);
 }
 
 .admin-stat__ja {
@@ -520,9 +542,12 @@ body.admin-page::after {
   border-color: var(--accent2);
 }
 
-.admin-search img {
-  display: block;
+.admin-search__icon {
   flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--text2);
+  border-radius: 50%;
 }
 
 .admin-search input {
