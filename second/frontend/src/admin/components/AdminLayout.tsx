@@ -1,0 +1,67 @@
+import { useEffect, type PropsWithChildren, type ReactNode } from 'react'
+import '../admin.css'
+
+export type AdminNavKey = 'dashboard' | 'movies' | 'new'
+
+const NAV_ITEMS: { key: AdminNavKey; label: string; href: string }[] = [
+  { key: 'dashboard', label: 'ダッシュボード', href: '/admin' },
+  { key: 'movies', label: '映画一覧', href: '/admin/movies' },
+  { key: 'new', label: '新規映画登録', href: '/admin/movies/new' },
+]
+
+type AdminLayoutProps = PropsWithChildren<{
+  active: AdminNavKey
+  eyebrow: string
+  title: string
+  actions?: ReactNode
+}>
+
+export function AdminLayout({ active, eyebrow, title, actions, children }: AdminLayoutProps) {
+  useEffect(() => {
+    document.title = `${title}｜HAL CINEMA 管理システム`
+    document.body.classList.add('admin-page')
+    return () => document.body.classList.remove('admin-page')
+  }, [title])
+
+  return (
+    <div className="admin">
+      <aside className="admin-sidebar">
+        <a className="admin-logo" href="/admin">
+          <span className="admin-logo__name">HAL CINEMA</span>
+          <span className="admin-logo__sub">ADMIN CONSOLE</span>
+        </a>
+        <nav className="admin-nav" aria-label="管理メニュー">
+          {NAV_ITEMS.map((item) => (
+            <a
+              key={item.key}
+              className="admin-nav__item"
+              href={item.href}
+              aria-current={item.key === active ? 'page' : undefined}
+            >
+              <span className="admin-nav__bar" aria-hidden="true" />
+              {item.label}
+            </a>
+          ))}
+        </nav>
+        <div className="admin-user">
+          <p className="admin-user__name">管理者：HAL 太郎</p>
+          {/* 認証は未実装のため、今はサイトのトップへ戻るだけ */}
+          <a className="admin-user__logout" href="/">
+            ログアウト
+          </a>
+        </div>
+      </aside>
+
+      <main className="admin-main">
+        <header className="admin-page-header">
+          <div className="admin-page-header__title">
+            <p className="admin-eyebrow">{eyebrow}</p>
+            <h1 className="admin-heading">{title}</h1>
+          </div>
+          {actions && <div className="admin-page-header__actions">{actions}</div>}
+        </header>
+        {children}
+      </main>
+    </div>
+  )
+}
