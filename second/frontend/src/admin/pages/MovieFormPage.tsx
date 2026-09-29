@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react'
 import { AdminApiError, createMovie, getMovie, updateMovie } from '../api'
 import { AdminLayout } from '../components/AdminLayout'
+import { GenreDialog } from '../components/GenreDialog'
 import { GENRE_OPTIONS, POSTER_TYPES, RATING_OPTIONS, STATUS_OPTIONS, SYNOPSIS_MAX } from '../constants'
 import { fileNameFromUrl, formatDateTime, formatFileSize } from '../format'
 import { navigate } from '../navigation'
@@ -13,7 +14,7 @@ type FormValues = {
   rating: string
   screeningStartDate: string
   durationMin: string
-  genre: string
+  genres: string[]
   director: string
   cast: string
   synopsis: string
@@ -25,7 +26,7 @@ const EMPTY_VALUES: FormValues = {
   rating: 'G',
   screeningStartDate: '',
   durationMin: '',
-  genre: '',
+  genres: [],
   director: '',
   cast: '',
   synopsis: '',
@@ -36,13 +37,18 @@ const FIELD_ORDER: (keyof MovieInput)[] = [
   'poster', 'status', 'title', 'rating', 'screeningStartDate', 'durationMin', 'genre', 'director', 'cast', 'synopsis',
 ]
 
+// DBにはジャンルを "ホラー,謎" のようなカンマ区切りで保存している。
+function splitGenres(value: string) {
+  return [...new Set(value.split(',').map((genre) => genre.trim()).filter(Boolean))]
+}
+
 function valuesFromMovie(movie: AdminMovie): FormValues {
   return {
     title: movie.title,
     rating: movie.rating || 'G',
     screeningStartDate: movie.screeningStartDate,
     durationMin: String(movie.durationMin),
-    genre: movie.genre,
+    genres: splitGenres(movie.genre),
     director: movie.director,
     cast: movie.cast.join('、'),
     synopsis: movie.synopsis,
@@ -56,7 +62,7 @@ function toInput(values: FormValues, poster: File | null): MovieInput {
     rating: values.rating,
     screeningStartDate: values.screeningStartDate,
     durationMin: values.durationMin.trim() === '' ? Number.NaN : Number(values.durationMin),
-    genre: values.genre,
+    genre: values.genres.join(','),
     director: values.director,
     cast: values.cast.split(/[、,]/).map((name) => name.trim()).filter(Boolean),
     synopsis: values.synopsis,
@@ -105,6 +111,8 @@ export function MovieFormPage(props: MovieFormPageProps) {
   const uid = useId()
   const fieldId = (name: string) => `${uid}-${name}`
   const formRef = useRef<HTMLFormElement | null>(null)
+  const genreTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const restoreGenreFocusRef = useRef(false)
 
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'notFound' | 'error'>(isEdit ? 'loading' : 'ready')
   const [movie, setMovie] = useState<AdminMovie | null>(null)
@@ -112,6 +120,7 @@ export function MovieFormPage(props: MovieFormPageProps) {
   const [poster, setPoster] = useState<File | null>(null)
   const [posterPreview, setPosterPreview] = useState('')
   const [dragging, setDragging] = useState(false)
+  const [genreDialogOpen, setGenreDialogOpen] = useState(false)
   const [errors, setErrors] = useState<MovieFieldErrors>({})
   const [submitError, setSubmitError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -138,6 +147,13 @@ export function MovieFormPage(props: MovieFormPageProps) {
     if (!posterPreview) return
     return () => URL.revokeObjectURL(posterPreview)
   }, [posterPreview])
+
+  // モーダルが画面から消えてから、開いたボタンにフォーカスを戻す。
+  useEffect(() => {
+    if (genreDialogOpen || !restoreGenreFocusRef.current) return
+    restoreGenreFocusRef.current = false
+    genreTriggerRef.current?.focus()
+  }, [genreDialogOpen])
 
   const deletion = useMovieDeletion((deleted) => navigate('/admin/movies', { flash: `「${deleted.title}」を削除しました` }))
 
@@ -220,7 +236,17 @@ export function MovieFormPage(props: MovieFormPageProps) {
     : movie?.posterUrl
       ? fileNameFromUrl(movie.posterUrl)
       : ''
-  const genreOptions = values.genre && !GENRE_OPTIONS.includes(values.genre) ? [values.genre, ...GENRE_OPTIONS] : GENRE_OPTIONS
+  // 選択肢にない登録済みのジャンルも、選択中として表示する。
+  const genreOptions = [...GENRE_OPTIONS, ...values.genres.filter((genre) => !GENRE_OPTIONS.includes(genre))]
+  const closeGenreDialog = () => {
+    setGenreDialogOpen(false)
+    restoreGenreFocusRef.current = true
+  }
+  const applyGenres = (genres: string[]) => {
+    setValue('genres', genres)
+    if (errors.genre) setErrors((prev) => ({ ...prev, genre: undefined }))
+    closeGenreDialog()
+  }
 
   return (
     <AdminLayout {...layoutProps}>
@@ -373,24 +399,36 @@ export function MovieFormPage(props: MovieFormPageProps) {
             </div>
 
             <div className="admin-form__row admin-form__row--2">
-              <Field id={fieldId('genre')} label="ジャンル" error={errors.genre}>
-                <div className="admin-select">
-                  <select
-                    id={fieldId('genre')}
-                    name="genre"
-                    value={values.genre}
-                    className={values.genre ? '' : 'is-placeholder'}
-                    onChange={(event) => setValue('genre', event.target.value)}
+              <div className={`admin-field ${errors.genre ? 'is-invalid' : ''}`}>
+                <span className="admin-field__label" id={fieldId('genre-label')}>
+                  ジャンル
+                </span>
+                <button
+                  ref={genreTriggerRef}
+                  type="button"
+                  name="genre"
+                  className="admin-input admin-genre-trigger"
+                  aria-labelledby={`${fieldId('genre-label')} ${fieldId('genre-value')}`}
+                  aria-haspopup="dialog"
+                  aria-describedby={errors.genre ? `${fieldId('genre')}-error` : undefined}
+                  onClick={() => setGenreDialogOpen(true)}
+                >
+                  <span
+                    id={fieldId('genre-value')}
+                    className={`admin-genre-trigger__value ${values.genres.length ? '' : 'is-placeholder'}`}
                   >
-                    <option value="">選択してください</option>
-                    {genreOptions.map((genre) => (
-                      <option key={genre} value={genre}>
-                        {genre}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </Field>
+                    {values.genres.length ? values.genres.join('、') : 'ジャンルを選ぶ'}
+                  </span>
+                  <span className="admin-genre-trigger__action" aria-hidden="true">
+                    {values.genres.length ? '変更' : '選ぶ'}
+                  </span>
+                </button>
+                {errors.genre && (
+                  <p className="admin-field__error" id={`${fieldId('genre')}-error`}>
+                    {errors.genre}
+                  </p>
+                )}
+              </div>
               <Field id={fieldId('director')} label="監督" error={errors.director}>
                 <input
                   id={fieldId('director')}
@@ -459,6 +497,10 @@ export function MovieFormPage(props: MovieFormPageProps) {
           </div>
         </div>
       </form>
+
+      {genreDialogOpen && (
+        <GenreDialog options={genreOptions} selected={values.genres} onClose={closeGenreDialog} onApply={applyGenres} />
+      )}
     </AdminLayout>
   )
 }

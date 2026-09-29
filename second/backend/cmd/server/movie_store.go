@@ -19,7 +19,8 @@ const (
 	movieTitleMaxRunes    = 100
 	movieSynopsisMaxRunes = 400
 	moviePersonMaxRunes   = 50
-	movieGenreMaxRunes    = 50
+	movieGenreMaxRunes    = 100
+	movieGenreMaxCount    = 10
 	movieCastMaxCount     = 20
 	movieDurationMax      = 999
 	movieRoleDirector     = "監督"
@@ -121,7 +122,6 @@ func normalizeMovieInput(in adminMovieInput) (adminMovieInput, error) {
 	fields := map[string]string{}
 	in.Title = strings.TrimSpace(in.Title)
 	in.Director = strings.TrimSpace(in.Director)
-	in.Genre = strings.TrimSpace(in.Genre)
 	in.Synopsis = strings.TrimSpace(in.Synopsis)
 
 	switch {
@@ -148,7 +148,22 @@ func normalizeMovieInput(in adminMovieInput) (adminMovieInput, error) {
 		fields["durationMin"] = fmt.Sprintf("1〜%dの整数で入力してください", movieDurationMax)
 	}
 
-	if exceedsRunes(in.Genre, movieGenreMaxRunes) || hasControlChars(in.Genre) {
+	// ジャンルは複数選択を "ホラー,謎" のようなカンマ区切りで保存する。
+	genres := []string{}
+	seenGenres := map[string]bool{}
+	for _, genre := range strings.Split(in.Genre, ",") {
+		genre = strings.TrimSpace(genre)
+		if genre == "" || seenGenres[genre] {
+			continue
+		}
+		seenGenres[genre] = true
+		genres = append(genres, genre)
+	}
+	in.Genre = strings.Join(genres, ",")
+	switch {
+	case len(genres) > movieGenreMaxCount:
+		fields["genre"] = fmt.Sprintf("ジャンルは%d個以内で選択してください", movieGenreMaxCount)
+	case exceedsRunes(in.Genre, movieGenreMaxRunes) || hasControlChars(in.Genre):
 		fields["genre"] = "ジャンルが正しくありません"
 	}
 	if exceedsRunes(in.Director, moviePersonMaxRunes) || hasControlChars(in.Director) {

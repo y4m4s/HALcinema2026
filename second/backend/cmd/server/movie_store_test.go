@@ -41,7 +41,7 @@ func validMovieInput() adminMovieInput {
 		Rating:             "PG12",
 		ScreeningStartDate: "2026-10-01",
 		DurationMin:        142,
-		Genre:              "ドラマ",
+		Genre:              " ドラマ, 謎,,ドラマ ",
 		Director:           "高橋 誠",
 		Cast:               []string{"中村 美咲", " 田中 翔太 ", "中村 美咲", ""},
 		Synopsis:           "あらすじ",
@@ -59,6 +59,9 @@ func TestMovieStoreCreateUpdateDelete(t *testing.T) {
 	}
 	if created.ID != "M011" || created.Title != "夜明けのレクイエム" || created.Status != "coming" {
 		t.Fatalf("Create() = %+v", created)
+	}
+	if created.Genre != "ドラマ,謎" {
+		t.Fatalf("Create() genre = %q, want %q", created.Genre, "ドラマ,謎")
 	}
 	if created.Director != "高橋 誠" || strings.Join(created.Cast, ",") != "中村 美咲,田中 翔太" {
 		t.Fatalf("Create() people = %q / %q", created.Director, created.Cast)
