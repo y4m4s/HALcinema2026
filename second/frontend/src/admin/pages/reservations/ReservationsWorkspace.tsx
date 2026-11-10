@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { SCREEN_SEAT_LAYOUTS, rowLabel } from '../../../data/seatLayout'
 import { AdminLayout } from '../../components/AdminLayout'
 import {
   cancelAdminReservation, createAdminReservation, createAdminSeat, deleteAdminSeat,
@@ -16,11 +17,28 @@ const message = (error: unknown) => error instanceof Error ? error.message : '�
 const dateTime = (value: string) => value.slice(0, 16).replace('T', ' ')
 const yen = (value: number) => `¥${value.toLocaleString('ja-JP')}`
 const sortSeats = (items: AdminSeat[]) => items.sort((a, b) => a.code.localeCompare(b.code, 'en', { numeric: true }))
+const weekdays = ['月', '火', '水', '木', '金', '土', '日']
+const monthLabel = (month: string) => `${Number(month.slice(0, 4))}年${Number(month.slice(5, 7))}月`
+const shiftMonth = (month: string, change: number) => {
+  const date = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + change, 1)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+}
+const calendarDays = (month: string) => {
+  if (!month) return []
+  const year = Number(month.slice(0, 4)); const monthIndex = Number(month.slice(5, 7)) - 1
+  const leading = (new Date(year, monthIndex, 1).getDay() + 6) % 7
+  const count = new Date(year, monthIndex + 1, 0).getDate()
+  return [...Array(leading).fill(''), ...Array.from({ length: count }, (_, index) =>
+    `${month}-${String(index + 1).padStart(2, '0')}`)] as string[]
+}
 
 export function ReservationsWorkspace() {
   const [tab, setTab] = useState<'reservations' | 'seats'>('reservations')
   const [meta, setMeta] = useState<ReservationMeta | null>(null)
   const [scheduleId, setScheduleId] = useState(0)
+  const [selectedDate, setSelectedDate] = useState('')
+  const [calendarMonth, setCalendarMonth] = useState('')
+  const [selectedMovieId, setSelectedMovieId] = useState('')
   const [screenId, setScreenId] = useState('')
   const [status, setStatus] = useState('')
   const [query, setQuery] = useState('')
@@ -48,6 +66,17 @@ export function ReservationsWorkspace() {
   const createKey = useRef('')
   const refresh = () => setRevision((value) => value + 1)
   const schedule = meta?.schedules.find((item) => item.id === scheduleId)
+  const daySchedules = meta?.schedules.filter((item) => item.startAt.slice(0, 10) === selectedDate) || []
+  const dayMovies = [...new Map(daySchedules.map((item) => [item.movieId, item.movieTitle])).entries()]
+  const movieSchedules = daySchedules.filter((item) => item.movieId === selectedMovieId)
+  const scheduleCounts = meta?.schedules.reduce<Record<string, number>>((counts, item) => {
+    const day = item.startAt.slice(0, 10); counts[day] = (counts[day] || 0) + 1; return counts
+  }, {}) || {}
+  const screenNumber = Number(schedule?.screenId.match(/\d+$/)?.[0])
+  const capacity = screenNumber >= 1 && screenNumber <= 3 ? 200 : screenNumber >= 4 && screenNumber <= 5 ? 120 : 70
+  const layout = SCREEN_SEAT_LAYOUTS[capacity]
+  const seatsByCode = new Map(scheduleSeats.map((seat) => [seat.code, seat]))
+  const mappedCodes = new Set<string>()
   const requiredSeats = meta?.ticketTypes.reduce((sum, item) => sum + (tickets[item.code] || 0) * item.requiredSeats, 0) || 0
 
   useEffect(() => {
@@ -55,7 +84,11 @@ export function ReservationsWorkspace() {
     getReservationMeta().then((data) => {
       if (!active) return
       setMeta(data)
-      setScheduleId(data.schedules[0]?.id || 0)
+      const first = data.schedules[0]
+      setScheduleId(first?.id || 0)
+      setSelectedDate(first?.startAt.slice(0, 10) || '')
+      setCalendarMonth(first?.startAt.slice(0, 7) || '')
+      setSelectedMovieId(first?.movieId || '')
       setScreenId(data.screens[0]?.id || '')
       setPaymentMethod(data.paymentMethods[0]?.code || '')
       setTickets({ [data.ticketTypes[0]?.code || 'adult']: 1 })
@@ -107,6 +140,22 @@ export function ReservationsWorkspace() {
   function chooseReservation(item: AdminReservation) {
     setSelectedNo(item.reservationNo); setSelected(null); setMode('view'); setError('')
     setScheduleId(item.scheduleId)
+    const chosen = meta?.schedules.find((entry) => entry.id === item.scheduleId)
+    if (chosen) { setSelectedDate(chosen.startAt.slice(0, 10)); setCalendarMonth(chosen.startAt.slice(0, 7)); setSelectedMovieId(chosen.movieId) }
+  }
+
+  function chooseDate(day: string) {
+    const first = meta?.schedules.find((item) => item.startAt.startsWith(day))
+    if (!first) return
+    setSelectedDate(day); setSelectedMovieId(first.movieId); setScheduleId(first.id)
+    setSelectedNo(''); setSelected(null); setSeatCodes([]); setMode('view')
+  }
+
+  function chooseMovie(movieId: string) {
+    const first = daySchedules.find((item) => item.movieId === movieId)
+    if (!first) return
+    setSelectedMovieId(movieId); setScheduleId(first.id)
+    setSelectedNo(''); setSelected(null); setSeatCodes([]); setMode('view')
   }
 
   function toggleSeat(seat: AdminSeat) {
@@ -169,9 +218,6 @@ export function ReservationsWorkspace() {
     finally { setBusy(false) }
   }
 
-  const rows = scheduleSeats.reduce<Record<string, AdminSeat[]>>((grouped, seat) => {
-    const row = seat.code.match(/^[A-Z]+/)?.[0] || 'その他'; (grouped[row] ||= []).push(seat); return grouped
-  }, {})
   const activeCount = scheduleSeats.filter((seat) => seat.active).length
   const reservedCount = scheduleSeats.filter((seat) => seat.reservationNo).length
 
@@ -185,11 +231,30 @@ export function ReservationsWorkspace() {
     {notice && <p className="admin-alert admin-alert--success" role="status">{notice}</p>}
     {!meta && loading && <div className="admin-card admin-state">読み込み中…</div>}
     {meta && tab === 'reservations' && <>
+      <section className="admin-card reservation-calendar-panel" aria-label="上映回を選択">
+        <div className="reservation-calendar">
+          <div className="reservation-calendar-heading"><h2>上映日</h2><div className="reservation-calendar-nav">
+            <button type="button" aria-label="前月" onClick={() => setCalendarMonth(shiftMonth(calendarMonth, -1))}>‹</button>
+            <strong>{monthLabel(calendarMonth)}</strong>
+            <button type="button" aria-label="翌月" onClick={() => setCalendarMonth(shiftMonth(calendarMonth, 1))}>›</button>
+          </div></div>
+          <div className="reservation-calendar-grid">{weekdays.map((day) => <span className="reservation-weekday" key={day}>{day}</span>)}
+            {calendarDays(calendarMonth).map((day, index) => day ? <button type="button" key={day} disabled={!scheduleCounts[day]}
+              className={day === selectedDate ? 'is-current' : ''} aria-pressed={day === selectedDate} onClick={() => chooseDate(day)}>
+              <span>{Number(day.slice(8, 10))}</span>{scheduleCounts[day] && <small>{scheduleCounts[day]}回</small>}</button>
+              : <span key={`blank-${index}`} />)}</div>
+        </div>
+        <div className="reservation-showtimes"><h2>{selectedDate ? `${Number(selectedDate.slice(5, 7))}月${Number(selectedDate.slice(8, 10))}日の上映` : '上映回'}</h2>
+          {dayMovies.length ? <><div className="reservation-movie-options" aria-label="作品を選択">{dayMovies.map(([id, title]) =>
+            <button type="button" key={id} aria-pressed={id === selectedMovieId} className={id === selectedMovieId ? 'is-current' : ''}
+              onClick={() => chooseMovie(id)}>{title}</button>)}</div>
+            <div className="reservation-time-options" aria-label="上映時刻を選択">{movieSchedules.map((item) =>
+              <button type="button" key={item.id} aria-pressed={item.id === scheduleId} className={item.id === scheduleId ? 'is-current' : ''}
+                onClick={() => { setScheduleId(item.id); setSelectedNo(''); setSelected(null); setSeatCodes([]); setMode('view') }}>
+                <strong>{item.startAt.slice(11, 16)}</strong><span>{item.screenName}</span></button>)}</div></>
+            : <p className="reservation-empty">この日の上映はありません。</p>}</div>
+      </section>
       <section className="admin-card reservation-controls" aria-label="予約の絞り込み">
-        <label>上映回<select value={scheduleId} onChange={(event) => { setScheduleId(Number(event.target.value)); setSelectedNo(''); setSelected(null); setMode('view') }}>
-          <option value={0}>すべての上映回</option>
-          {meta.schedules.map((item) => <option key={item.id} value={item.id}>{dateTime(item.startAt)} · {item.movieTitle} · {item.screenName}</option>)}
-        </select></label>
         <label>状態<select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">すべて</option>
           {(Object.keys(labels) as ReservationStatus[]).map((key) => <option key={key} value={key}>{labels[key]}</option>)}
         </select></label>
@@ -197,20 +262,47 @@ export function ReservationsWorkspace() {
           <div className="reservation-search"><input id="reservation-search" value={query} maxLength={100} onChange={(event) => setQuery(event.target.value)} />
             <button type="submit" className="admin-btn admin-btn--secondary">検索</button></div></form>
       </section>
-      <div className="reservation-grid">
         <section className="admin-card reservation-map" aria-label="座席図">
           <div className="reservation-heading"><div><h2>座席図</h2><p>{schedule ? `${dateTime(schedule.startAt)} · ${schedule.movieTitle} · ${schedule.screenName}` : '上映回を選択してください'}</p></div>
             <button className="admin-btn admin-btn--secondary admin-btn--sm" type="button" onClick={refresh}>更新</button></div>
           {schedule && <><p className="reservation-counts">有効 {activeCount}席 / 予約中 {reservedCount}席 / 空席 {Math.max(0, activeCount - reservedCount)}席</p>
             <div className="reservation-screen">SCREEN</div>
-            <div className="reservation-seatmap">{Object.entries(rows).map(([row, seats]) => <div className="reservation-seatrow" key={row}>
-              <span>{row}</span><div>{seats.map((seat) => <button type="button" key={seat.id} title={`${seat.code}${seat.reservationNo ? ` · ${seat.reservationNo}` : ''}`}
-                className={`reservation-seat${!seat.active ? ' is-inactive' : seat.reservationNo ? ' is-reserved' : ''}${mode !== 'view' && seatCodes.includes(seat.code) ? ' is-selected' : ''}`}
+            <div className={`reservation-seatmap${seatCodes.length && mode !== 'view' ? ' has-selection' : ''}`}
+              style={{ maxWidth: `${layout.columns * 36 + (layout.colBlocks.length - 1) * 28 + 68}px` }}>
+              {Array.from({ length: layout.rows }, (_, rowIndex) => {
+                const row = rowLabel(rowIndex)
+                const aisleAfter = layout.rowBlocks.slice(0, -1).reduce<number[]>((positions, block) => {
+                  positions.push((positions.at(-1) || 0) + block); return positions
+                }, []).includes(rowIndex + 1)
+                const gridTemplate = layout.colBlocks.map((block) => `repeat(${block}, minmax(0, 1fr))`).join(' minmax(6px, var(--seat-aisle)) ')
+                let column = 0
+                return <div className={`seat-row${aisleAfter ? ' seat-row--aisle-after' : ''}`} key={row}>
+                  <span className="seat-row-label">{row}</span><div className="seat-row-grid" style={{ gridTemplateColumns: gridTemplate }}>
+                    {layout.colBlocks.map((block, blockIndex) => <div className="reservation-seat-block" key={blockIndex} style={{ display: 'contents' }}>
+                      {blockIndex > 0 && <i className="seat-aisle" aria-hidden="true" />}
+                      {Array.from({ length: block }, () => {
+                        const code = `${row}${++column}`; mappedCodes.add(code)
+                        const seat = seatsByCode.get(code)
+                        return seat ? <button type="button" key={code} title={`${code}${seat.reservationNo ? ` · ${seat.reservationNo}` : ''}`}
+                          aria-label={`${code} ${!seat.active ? '販売停止' : seat.reservationNo ? '予約中' : '空席'}`}
+                          aria-pressed={mode !== 'view' && seatCodes.includes(code)}
+                          className={`seat-button${!seat.active ? ' is-inactive' : seat.reservationNo && (mode === 'view' || !seatCodes.includes(code)) ? ' unavailable' : ''}${mode !== 'view' && seatCodes.includes(code) ? ' selected' : ''}`}
+                          disabled={mode !== 'view' && (!seat.active || Boolean(seat.reservationNo && seat.reservationNo !== selectedNo))}
+                          onClick={() => toggleSeat(seat)}>{code}</button>
+                          : <span className="reservation-seat-missing" key={code} aria-hidden="true" />
+                      })}</div>)}
+                  </div><span className="seat-row-label">{row}</span>
+                </div>
+              })}</div>
+            {scheduleSeats.some((seat) => !mappedCodes.has(seat.code)) && <div className="reservation-extra-seats"><strong>追加座席</strong>
+              {scheduleSeats.filter((seat) => !mappedCodes.has(seat.code)).map((seat) => <button type="button" key={seat.id}
+                className={`seat-button${!seat.active ? ' is-inactive' : seat.reservationNo && (mode === 'view' || !seatCodes.includes(seat.code)) ? ' unavailable' : ''}${mode !== 'view' && seatCodes.includes(seat.code) ? ' selected' : ''}`}
                 disabled={mode !== 'view' && (!seat.active || Boolean(seat.reservationNo && seat.reservationNo !== selectedNo))}
-                onClick={() => toggleSeat(seat)}>{seat.code}</button>)}</div><span>{row}</span>
-            </div>)}</div><p className="reservation-note">空席 / 予約中 / 停止中。編集時は座席をクリックして選択します。</p></>}
+                onClick={() => toggleSeat(seat)}>{seat.code}</button>)}</div>}
+            <div className="seat-legend"><span><i className="legend-free" />空席</span><span><i className="legend-selected" />選択中</span>
+              <span><i className="legend-unavailable" />予約中</span><span><i className="legend-inactive" />販売停止</span></div></>}
         </section>
-        <section className="admin-card reservation-editor" aria-label="予約詳細と編集">
+        {(mode !== 'view' || selected) && <section className="admin-card reservation-editor" aria-label="予約詳細と編集">
           <div className="reservation-heading"><h2>{mode === 'create' ? '予約登録' : mode === 'edit' ? '予約編集' : '予約詳細'}</h2></div>
           {mode === 'view' && !selected && <p className="reservation-empty">一覧または座席図から予約を選択してください。</p>}
           {mode === 'view' && selected && <><dl className="reservation-details">
@@ -247,8 +339,7 @@ export function ReservationsWorkspace() {
             <div className="reservation-actions"><button className="admin-btn admin-btn--primary" disabled={busy} type="submit">{busy ? '保存中…' : mode === 'create' ? '予約を登録' : '変更を保存'}</button>
               <button className="admin-btn admin-btn--secondary" type="button" onClick={() => setMode('view')}>閉じる</button></div>
           </form>}
-        </section>
-      </div>
+        </section>}
       <section className="admin-card reservation-list" aria-label="予約一覧"><div className="reservation-heading"><h2>予約一覧</h2><span>{reservations.length}件</span></div>
         {loading ? <p className="reservation-empty">読み込み中…</p> : reservations.length === 0 ? <p className="reservation-empty">条件に合う予約はありません。</p> :
           <div className="reservation-table-wrap"><table><thead><tr><th>予約番号</th><th>上映日時</th><th>予約者</th><th>座席</th><th>状態</th><th>金額</th><th /></tr></thead><tbody>
