@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { AdminApiError, listMovies } from '../../api'
 import { AdminLayout } from '../../components/AdminLayout'
 import { ScheduleDatePicker } from '../../components/ScheduleWeekPicker'
+import { ScheduleDeleteDialog } from '../../components/ScheduleDeleteDialog'
 import { Poster } from '../../components/Poster'
 import { navigate } from '../../navigation'
-import { getSchedule, getScheduleOptions, hasOverlap, jstParts, listSchedules, saveSchedule, scheduleEnd, todayJST, validateScheduleInput, type Schedule, type ScheduleErrors, type ScheduleInput, type ScheduleOptions } from '../../schedules'
+import { deleteSchedule, getSchedule, getScheduleOptions, hasOverlap, jstParts, listSchedules, saveSchedule, scheduleEnd, todayJST, validateScheduleInput, type Schedule, type ScheduleErrors, type ScheduleInput, type ScheduleOptions } from '../../schedules'
 import type { AdminMovie } from '../../types'
 
 function Field({ name, label, error, children }: { name: string; label: string; error?: string; children: ReactNode }) {
@@ -26,6 +27,8 @@ export function ScheduleFormPage({ scheduleId }: { scheduleId?: string }) {
   const [errors, setErrors] = useState<ScheduleErrors>({})
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [calendarOpen, setCalendarOpen] = useState(false)
   const [conflicts, setConflicts] = useState<Schedule[]>([])
   const [conflictsReady, setConflictsReady] = useState(false)
@@ -82,7 +85,7 @@ export function ScheduleFormPage({ scheduleId }: { scheduleId?: string }) {
   }
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (saving || ended) return
+    if (saving || deleting || ended) return
     const fields = validateScheduleInput(input)
     if (structural && new Date(startAt).getTime() <= Date.now()) fields.startTime = '未来の上映日時を指定してください'
     if (overlapping) fields.startTime = `同じスクリーンの上映と重複しています。前後に${options?.preparationMinutes}分の準備時間を確保してください。`
@@ -96,6 +99,18 @@ export function ScheduleFormPage({ scheduleId }: { scheduleId?: string }) {
       setError(err instanceof Error ? err.message : '保存に失敗しました')
       if (err instanceof AdminApiError) { setErrors(err.fieldErrors as ScheduleErrors); focusError(err.fieldErrors as ScheduleErrors) }
       setSaving(false)
+    }
+  }
+  const deleteReason = ended ? '終了済みのため削除できません' : cancelled ? '中止履歴を保持します' : original?.reservationCount ? '予約履歴があるため削除できません' : ''
+  const remove = async () => {
+    if (!original || deleting || deleteReason) return
+    setDeleting(true); setError('')
+    try {
+      await deleteSchedule(original.id)
+      navigate(`/admin/schedules?date=${jstParts(original.startAt).date}`, { flash: '上映回を削除しました。' })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '削除に失敗しました')
+      setDeleting(false); setDeleteOpen(false)
     }
   }
   const listPath = `/admin/schedules?date=${encodeURIComponent(input.date)}`
@@ -114,7 +129,7 @@ export function ScheduleFormPage({ scheduleId }: { scheduleId?: string }) {
             {movie ? <div className="schedule-movie-preview__info"><h2>{movie.title}</h2>{movie.titleEn && <p className="admin-field__hint">{movie.titleEn}</p>}<div className="schedule-movie-preview__tags"><span>{movie.durationMin}分</span>{movie.rating && <span>{movie.rating}</span>}{movie.genre && <span>{movie.genre}</span>}</div>{movie.director && <p className="admin-field__hint">監督：{movie.director}</p>}</div> : null}
           </aside>
           <div className="schedule-editor__content">
-        <fieldset className="schedule-fields" disabled={saving || ended}>
+        <fieldset className="schedule-fields" disabled={saving || deleting || ended}>
           <legend className="admin-visually-hidden">上映回の設定</legend>
           <Field name="movieId" label="上映作品（必須）" error={errors.movieId}><select className="admin-input" {...fieldProps('movieId')} value={input.movieId} disabled={structureLocked} required onChange={(e) => setValue('movieId', e.target.value)}><option value="">作品を選択</option>{movies.map((m) => <option key={m.id} value={m.id}>{m.title}（{m.durationMin}分）</option>)}</select></Field>
           <Field name="date" label="上映日（必須）" error={errors.date}>
@@ -139,10 +154,14 @@ export function ScheduleFormPage({ scheduleId }: { scheduleId?: string }) {
           {overlapping && <p className="admin-alert admin-alert--error" role="alert">同じスクリーンの上映と重複しています。前後{options?.preparationMinutes}分の準備時間を確保してください。</p>}
           <Field name="notes" label="備考" error={errors.notes}><textarea className="admin-input admin-textarea" {...fieldProps('notes')} value={input.notes} onChange={(e) => setValue('notes', e.target.value)} /></Field>
         </fieldset>
-        <div className="schedule-form-actions"><a className="admin-btn admin-btn--secondary" href={listPath}>一覧へ戻る</a><button className="admin-btn admin-btn--primary" type="submit" disabled={saving || ended || !movies.length}>{saving ? '保存中…' : scheduleId ? '変更を保存' : '上映回を登録'}</button></div>
+        <div className="schedule-form-actions schedule-form-actions--with-delete">
+          {original && <button type="button" className="admin-btn admin-btn--danger" disabled={saving || deleting || Boolean(deleteReason)} title={deleteReason || undefined} onClick={() => setDeleteOpen(true)}>上映回を削除</button>}
+          <div className="schedule-form-actions__save"><a className="admin-btn admin-btn--secondary" href={listPath}>一覧へ戻る</a><button className="admin-btn admin-btn--primary" type="submit" disabled={saving || deleting || ended || !movies.length}>{saving ? '保存中…' : scheduleId ? '変更を保存' : '上映回を登録'}</button></div>
+        </div>
           </div>
         </div>
       </form>
+      {deleteOpen && original && <ScheduleDeleteDialog item={original} busy={deleting} onCancel={() => setDeleteOpen(false)} onConfirm={() => void remove()} />}
       {calendarOpen && <ScheduleDatePicker date={input.date || todayJST()} onClose={() => setCalendarOpen(false)} onApply={(date) => { setValue('date', date); setCalendarOpen(false) }} />}
     </>}
   </AdminLayout>
