@@ -59,12 +59,18 @@ npm.cmd run dev
 - `http://localhost:5173/theater`
 - `http://localhost:5173/detail?id=1`
 
-管理画面（映画情報の登録・編集・削除）は次の URL です。
+管理画面は次の URL です。
 
 - `http://localhost:5173/admin` - ダッシュボード
-- `http://localhost:5173/admin/movies` - 映画一覧
-- `http://localhost:5173/admin/movies/new` - 新規映画登録
-- `http://localhost:5173/admin/movies/M001/edit` - 映画の編集（`M001` は作品ID）
+- 映画情報管理
+  - `http://localhost:5173/admin/movies` - 映画一覧
+  - `http://localhost:5173/admin/movies/new` - 新規映画登録
+  - `http://localhost:5173/admin/movies/M001/edit` - 映画の編集（`M001` は作品ID）
+- `http://localhost:5173/admin/schedules` - スケジュール管理（準備中）
+- `http://localhost:5173/admin/sales` - 売上管理（準備中）
+- `http://localhost:5173/admin/reservations` - 座席/予約管理（準備中）
+
+管理画面のページは `frontend/src/admin/pages/` に機能ごとのフォルダで置いています（`movies/`・`schedules/`・`sales/`・`reservations/`）。URL は `frontend/src/admin/routes.ts`、表示するページは `frontend/src/admin/AdminApp.tsx`、サイドバーのメニューは `frontend/src/admin/components/AdminLayout.tsx` で設定します。
 
 管理画面からアップロードしたポスター画像は `second/uploads/posters/` に保存されます（Git 管理対象外）。保存先は環境変数 `POSTER_UPLOAD_DIR` で変更できます。管理者の認証はまだ実装していません。
 

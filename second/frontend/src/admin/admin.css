@@ -89,6 +89,11 @@ body.admin-page::after {
   transition: background-color 0.15s, color 0.15s;
 }
 
+.admin-nav__item--sub {
+  padding-left: 28px;
+  font-size: 13px;
+}
+
 .admin-nav__item:hover {
   color: #fff;
   background: rgba(45, 106, 160, 0.18);
@@ -453,6 +458,56 @@ body.admin-page::after {
 
 .admin-recent {
   padding: 20px 24px 8px;
+}
+
+.admin-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 24px 24px;
+}
+
+.admin-menu__title {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.admin-menu__list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  list-style: none;
+}
+
+.admin-menu__item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  transition: background-color 0.15s;
+}
+
+.admin-menu__item:hover {
+  background: rgba(45, 106, 160, 0.18);
+}
+
+.admin-menu__ja {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.admin-menu__en {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  color: var(--text2);
 }
 
 .admin-recent__header {
@@ -1182,6 +1237,10 @@ body.admin-page::after {
     padding: 32px 24px;
   }
 
+  .admin-menu__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .admin-form__card {
     flex-direction: column;
     align-items: stretch;
@@ -1237,6 +1296,10 @@ body.admin-page::after {
     padding: 8px 12px;
   }
 
+  .admin-nav__item--sub {
+    font-size: 14px;
+  }
+
   .admin-nav__bar {
     display: none;
   }
@@ -1272,6 +1335,10 @@ body.admin-page::after {
 
   .admin-recent {
     padding: 16px 16px 4px;
+  }
+
+  .admin-menu {
+    padding: 16px;
   }
 
   .admin-recent__row {

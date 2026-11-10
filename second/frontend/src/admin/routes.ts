@@ -3,6 +3,9 @@ export type AdminRoute =
   | { name: 'movies' }
   | { name: 'movieNew' }
   | { name: 'movieEdit'; movieId: string }
+  | { name: 'schedules' }
+  | { name: 'sales' }
+  | { name: 'reservations' }
   | { name: 'notFound' }
 
 export function isAdminPath(pathname: string) {
@@ -16,5 +19,8 @@ export function matchAdminRoute(pathname: string): AdminRoute {
   if (path === '/admin/movies/new') return { name: 'movieNew' }
   const edit = path.match(/^\/admin\/movies\/([^/]+)\/edit$/)
   if (edit) return { name: 'movieEdit', movieId: decodeURIComponent(edit[1]) }
+  if (path === '/admin/schedules') return { name: 'schedules' }
+  if (path === '/admin/sales') return { name: 'sales' }
+  if (path === '/admin/reservations') return { name: 'reservations' }
   return { name: 'notFound' }
 }

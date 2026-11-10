@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { AdminLayout } from './components/AdminLayout'
 import { navigate } from './navigation'
 import { DashboardPage } from './pages/DashboardPage'
-import { MovieFormPage } from './pages/MovieFormPage'
-import { MovieListPage } from './pages/MovieListPage'
+import { MovieFormPage } from './pages/movies/MovieFormPage'
+import { MovieListPage } from './pages/movies/MovieListPage'
+import { ReservationsPage } from './pages/reservations/ReservationsPage'
+import { SalesPage } from './pages/sales/SalesPage'
+import { SchedulesPage } from './pages/schedules/SchedulesPage'
 import { isAdminPath, matchAdminRoute } from './routes'
 
 export default function AdminApp() {
@@ -40,6 +43,9 @@ export default function AdminApp() {
       {route.name === 'movies' && <MovieListPage />}
       {route.name === 'movieNew' && <MovieFormPage key="new" mode="new" />}
       {route.name === 'movieEdit' && <MovieFormPage key={route.movieId} mode="edit" movieId={route.movieId} />}
+      {route.name === 'schedules' && <SchedulesPage />}
+      {route.name === 'sales' && <SalesPage />}
+      {route.name === 'reservations' && <ReservationsPage />}
       {route.name === 'notFound' && (
         <AdminLayout active="dashboard" eyebrow="ADMIN / NOT FOUND" title="ページが見つかりません">
           <div className="admin-card admin-state">
