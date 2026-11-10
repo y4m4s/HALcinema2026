@@ -795,6 +795,54 @@ body.admin-page::after {
   color: #fff;
 }
 
+/* ---------- 上映スケジュール ---------- */
+.schedule-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(150px, 1fr)) minmax(180px, 2fr) repeat(2, minmax(120px, 1fr));
+  gap: 16px;
+  padding: 22px;
+}
+.schedule-screens {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.schedule-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.schedule-screen span { color: var(--text2); font-size: 12px; }
+.schedule-screen[aria-pressed='true'] { border-color: var(--accent2); background: #102538; }
+.schedule-screen:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
+.schedule-table { min-width: 920px; }
+.schedule-row-actions { display: flex; gap: 8px; align-items: center; }
+.schedule-badge--published { color: #7cddb1; background: #16332b; }
+.schedule-badge--draft { color: #a5ccff; background: #182d47; }
+.schedule-badge--cancelled { color: #ffb0b8; background: #3c202b; }
+.schedule-badge--ended { color: #c0c6cf; background: #2c3037; }
+.schedule-form { max-width: 1040px; }
+.schedule-fields { display: flex; flex-direction: column; gap: 22px; padding: 28px; min-width: 0; margin: 0; }
+.schedule-form-actions { display: flex; justify-content: flex-end; gap: 12px; }
+.schedule-fields .admin-input:disabled { opacity: .65; }
+.schedule-fields .admin-input:read-only { color: var(--text2); }
+@media (max-width: 1200px) { .schedule-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 768px) {
+  .schedule-screens { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .schedule-filters { grid-template-columns: 1fr; }
+  .schedule-fields { padding: 18px; }
+  .schedule-table { display: table; }
+  .schedule-table thead { display: table-header-group; }
+  .schedule-table tbody { display: table-row-group; }
+  .schedule-table tr { display: table-row; }
+  .schedule-table th, .schedule-table td { display: table-cell; }
+}
+
 /* ---------- フォーム ---------- */
 .admin-form {
   display: flex;
@@ -1455,3 +1503,19 @@ body.admin-page::after {
   }
 
 }
+
+/* Preserve a horizontally scrollable schedule table on small screens. */
+@media (max-width: 768px) {
+  .admin-table.schedule-table { display: table; }
+  .admin-table.schedule-table thead { display: table-header-group; }
+  .admin-table.schedule-table tbody { display: table-row-group; }
+  .admin-table.schedule-table tr { display: table-row; }
+  .admin-table.schedule-table th,
+  .admin-table.schedule-table td,
+  .admin-table.schedule-table td:first-child,
+  .admin-table.schedule-table td:last-child,
+  .admin-table.schedule-table tbody tr + tr td { display: table-cell; padding: 14px; }
+}
+.schedule-view-controls,.schedule-week{display:flex;flex-wrap:wrap;gap:8px}.schedule-view-controls{justify-content:space-between}.schedule-week [aria-pressed='true']{background:#234e77;border-color:var(--accent2);color:white}
+.timeline{padding:24px;min-width:0}.timeline-heading{display:flex;justify-content:space-between;gap:16px;margin-bottom:24px;align-items:center}.timeline-heading h2{font-size:20px}.timeline-heading span{color:var(--text2)}.timeline-scroll{overflow:auto;margin-bottom:18px;padding-right:24px}.timeline-row{display:flex;border-bottom:1px solid var(--border)}.timeline-label{width:160px;flex-shrink:0;display:flex;flex-direction:column;justify-content:center;gap:8px;position:sticky;left:0;background:var(--bg2);z-index:2;padding:12px}.timeline-label small{color:var(--text2);font-size:11px}.timeline-track{position:relative;flex-shrink:0;height:132px}.timeline-axis .timeline-track{height:48px}.timeline-tick{position:absolute;top:12px;font-size:12px;color:var(--text2)}.timeline-gridline{position:absolute;top:0;bottom:0;border-left:1px solid var(--border)}.timeline-show{position:absolute;top:12px;bottom:12px;border-radius:8px;border:1px solid #316796;background:#153b61;color:#cce6ff;padding:12px;display:flex;flex-direction:column;gap:6px;overflow:hidden}.timeline-show strong{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.timeline-show>span{font-size:11px}.timeline-show .admin-badge{align-self:flex-start;padding:2px 6px}.timeline-show:hover{background:#205580;border-color:#80baff}.timeline-show--draft{border-style:dashed}.timeline-show--cancelled{background:#3c2635;opacity:.7}
+.admin-table-wrap[hidden] { display: none; }

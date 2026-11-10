@@ -66,13 +66,17 @@ npm.cmd run dev
   - `http://localhost:5173/admin/movies` - 映画一覧
   - `http://localhost:5173/admin/movies/new` - 新規映画登録
   - `http://localhost:5173/admin/movies/M001/edit` - 映画の編集（`M001` は作品ID）
-- `http://localhost:5173/admin/schedules` - スケジュール管理（準備中）
+- `http://localhost:5173/admin/schedules` - 上映スケジュール一覧（日付・スクリーン・作品名・公開状態で検索）
+- `http://localhost:5173/admin/schedules/new` - 上映回登録
+- `http://localhost:5173/admin/schedules/157/edit` - 上映回編集（`157` は上映回ID）
 - `http://localhost:5173/admin/sales` - 売上管理（準備中）
 - `http://localhost:5173/admin/reservations` - 座席/予約管理（準備中）
 
 管理画面のページは `frontend/src/admin/pages/` に機能ごとのフォルダで置いています（`movies/`・`schedules/`・`sales/`・`reservations/`）。URL は `frontend/src/admin/routes.ts`、表示するページは `frontend/src/admin/AdminApp.tsx`、サイドバーのメニューは `frontend/src/admin/components/AdminLayout.tsx` で設定します。
 
 管理画面からアップロードしたポスター画像は `second/uploads/posters/` に保存されます（Git 管理対象外）。保存先は環境変数 `POSTER_UPLOAD_DIR` で変更できます。管理者の認証はまだ実装していません。
+
+上映管理の追加列・設定・重複防止トリガーはバックエンド起動時に自動移行します。既存DBへの導入時に `db/init.ps1` / `db/init.sh` を実行する必要はありません（初期化スクリプトは既存データを削除します）。準備時間は `schedule_settings.preparation_minutes` で管理し、初期値は15分です。設計・API・検証結果・既存データの扱いは [上映スケジュール管理 実装報告](docs/schedule-management.md) を参照してください。
 
 `npm.cmd run build` 後は、Gin からビルド済みの React アプリを配信できます。
 
