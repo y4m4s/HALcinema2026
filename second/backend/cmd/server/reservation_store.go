@@ -275,6 +275,9 @@ func (s *reservationStore) init(ctx context.Context) error {
 	if err := s.migrateReservationPriceSnapshot(ctx); err != nil {
 		return err
 	}
+	if err := s.migrateReservationSeatHistory(ctx); err != nil {
+		return err
+	}
 	return s.expireStaleSeatHolds(ctx, time.Now().UTC().Format(time.RFC3339))
 }
 
@@ -1448,6 +1451,9 @@ func (s *reservationStore) Create(ctx context.Context, req reservationCreateRequ
 				}
 				return reservationCreateResponse{}, err
 			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO reservation_seat_history(reservation_id,seat_code) VALUES(?,?)`, reservationID, seat.code); err != nil {
+				return reservationCreateResponse{}, err
+			}
 		}
 	}
 
@@ -1857,6 +1863,13 @@ func couponDiscount(discountPerSeat int, seatCount int, subtotal int) int {
 
 func ensureSeatsAvailable(ctx context.Context, tx *sql.Tx, scheduleID int64, seats []resolvedSeat, now string) error {
 	for _, seat := range seats {
+		var active int
+		if err := tx.QueryRowContext(ctx, `SELECT is_active FROM seats WHERE id = ?`, seat.id).Scan(&active); err != nil {
+			return err
+		}
+		if active != 1 {
+			return errSeatNotFound
+		}
 		var code string
 		err := tx.QueryRowContext(
 			ctx,
