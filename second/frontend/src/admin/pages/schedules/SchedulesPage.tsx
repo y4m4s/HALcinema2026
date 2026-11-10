@@ -100,7 +100,7 @@ export function SchedulesPage() {
           const ended = new Date(item.endAt).getTime() <= now
           return <tr key={item.id} className="schedule-edit-row">
             <td><div className="schedule-movie-cell"><Poster url={item.moviePosterUrl} title={item.movieTitle} size="md" /><div><a className="admin-table__name schedule-row-link" href={`/admin/schedules/${item.id}/edit`} aria-label={`${item.movieTitle} ${start.time}の上映回を開く`}>{item.movieTitle}</a>{item.reservationCount > 0 && <p className="admin-field__hint">予約履歴あり</p>}</div></div></td>
-            <td>{start.date}</td><td><time dateTime={item.startAt}>{start.time}</time></td><td><time dateTime={item.endAt}>{end.date !== start.date && `${end.date} `}{end.time}</time></td><td>{item.screenName}</td><td><div className="schedule-row-status"><div className="schedule-show-badges"><ScheduleBadge status={item.status !== 'cancelled' && ended ? 'ended' : item.status} /><ScheduleNotesBadge notes={item.notes} /></div><span className="schedule-row-chevron" aria-hidden="true">›</span></div></td>
+            <td data-label="上映日">{start.date}</td><td data-label="開始"><time dateTime={item.startAt}>{start.time}</time></td><td data-label="終了予定"><time dateTime={item.endAt}>{end.date !== start.date && `${end.date} `}{end.time}</time></td><td data-label="スクリーン">{item.screenName}</td><td><div className="schedule-row-status"><div className="schedule-show-badges"><ScheduleBadge status={item.status !== 'cancelled' && ended ? 'ended' : item.status} /><ScheduleNotesBadge notes={item.notes} /></div><span className="schedule-row-chevron" aria-hidden="true">›</span></div></td>
           </tr>
         })}</tbody>
       </table>}
