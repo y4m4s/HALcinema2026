@@ -1,13 +1,13 @@
 import { useEffect, useId, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react'
-import { AdminApiError, createMovie, getMovie, updateMovie } from '../api'
-import { AdminLayout } from '../components/AdminLayout'
-import { GenreDialog } from '../components/GenreDialog'
-import { GENRE_OPTIONS, POSTER_TYPES, RATING_OPTIONS, STATUS_OPTIONS, SYNOPSIS_MAX } from '../constants'
-import { fileNameFromUrl, formatDateTime, formatFileSize } from '../format'
-import { navigate } from '../navigation'
-import type { AdminMovie, MovieFieldErrors, MovieInput, MovieStatus } from '../types'
-import { useMovieDeletion } from '../useMovieDeletion'
-import { validateMovieInput } from '../validation'
+import { AdminApiError, createMovie, getMovie, updateMovie } from '../../api'
+import { AdminLayout } from '../../components/AdminLayout'
+import { GenreDialog } from '../../components/GenreDialog'
+import { GENRE_OPTIONS, POSTER_TYPES, RATING_OPTIONS, STATUS_OPTIONS, SYNOPSIS_MAX } from '../../constants'
+import { fileNameFromUrl, formatDateTime, formatFileSize } from '../../format'
+import { navigate } from '../../navigation'
+import type { AdminMovie, MovieFieldErrors, MovieInput, MovieStatus } from '../../types'
+import { useMovieDeletion } from '../../useMovieDeletion'
+import { validateMovieInput } from '../../validation'
 
 type FormValues = {
   title: string

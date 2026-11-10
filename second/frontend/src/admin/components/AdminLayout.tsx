@@ -1,12 +1,16 @@
 import { useEffect, type PropsWithChildren, type ReactNode } from 'react'
 import '../admin.css'
 
-export type AdminNavKey = 'dashboard' | 'movies' | 'new'
+export type AdminNavKey = 'dashboard' | 'movies' | 'new' | 'schedules' | 'sales' | 'reservations'
 
-const NAV_ITEMS: { key: AdminNavKey; label: string; href: string }[] = [
+// sub: 直前の機能の下に字下げして表示する項目
+const NAV_ITEMS: { key: AdminNavKey; label: string; href: string; sub?: boolean }[] = [
   { key: 'dashboard', label: 'ダッシュボード', href: '/admin' },
-  { key: 'movies', label: '映画一覧', href: '/admin/movies' },
-  { key: 'new', label: '新規映画登録', href: '/admin/movies/new' },
+  { key: 'movies', label: '映画情報管理', href: '/admin/movies' },
+  { key: 'new', label: '新規映画登録', href: '/admin/movies/new', sub: true },
+  { key: 'schedules', label: 'スケジュール管理', href: '/admin/schedules' },
+  { key: 'sales', label: '売上管理', href: '/admin/sales' },
+  { key: 'reservations', label: '座席/予約管理', href: '/admin/reservations' },
 ]
 
 type AdminLayoutProps = PropsWithChildren<{
@@ -34,7 +38,7 @@ export function AdminLayout({ active, eyebrow, title, actions, children }: Admin
           {NAV_ITEMS.map((item) => (
             <a
               key={item.key}
-              className="admin-nav__item"
+              className={item.sub ? 'admin-nav__item admin-nav__item--sub' : 'admin-nav__item'}
               href={item.href}
               aria-current={item.key === active ? 'page' : undefined}
             >

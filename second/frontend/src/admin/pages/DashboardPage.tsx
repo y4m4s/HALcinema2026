@@ -9,6 +9,13 @@ import type { AdminMovie } from '../types'
 
 type LoadState = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; movies: AdminMovie[] }
 
+const MENU_ITEMS = [
+  { label: '映画情報管理', en: 'MOVIES', href: '/admin/movies' },
+  { label: 'スケジュール管理', en: 'SCHEDULES', href: '/admin/schedules' },
+  { label: '売上管理', en: 'SALES', href: '/admin/sales' },
+  { label: '座席/予約管理', en: 'RESERVATIONS', href: '/admin/reservations' },
+]
+
 export function DashboardPage() {
   const [state, setState] = useState<LoadState>({ kind: 'loading' })
   const [reloadKey, setReloadKey] = useState(0)
@@ -111,6 +118,22 @@ export function DashboardPage() {
           </section>
         </>
       )}
+
+      <section className="admin-card admin-menu" aria-labelledby="admin-menu-title">
+        <h2 id="admin-menu-title" className="admin-menu__title">
+          管理メニュー
+        </h2>
+        <ul className="admin-menu__list">
+          {MENU_ITEMS.map((item) => (
+            <li key={item.href}>
+              <a className="admin-menu__item" href={item.href}>
+                <span className="admin-menu__ja">{item.label}</span>
+                <span className="admin-menu__en">{item.en}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
     </AdminLayout>
   )
 }

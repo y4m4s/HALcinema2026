@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
-import { listMovies } from '../api'
-import { AdminLayout } from '../components/AdminLayout'
-import { Poster } from '../components/Poster'
-import { StatusBadge } from '../components/StatusBadge'
-import { PAGE_SIZE, STATUS_OPTIONS } from '../constants'
-import { formatDotDate } from '../format'
-import { takeFlashMessage } from '../navigation'
-import type { AdminMovie, MovieStatus } from '../types'
-import { useMovieDeletion } from '../useMovieDeletion'
+import { listMovies } from '../../api'
+import { AdminLayout } from '../../components/AdminLayout'
+import { Poster } from '../../components/Poster'
+import { StatusBadge } from '../../components/StatusBadge'
+import { PAGE_SIZE, STATUS_OPTIONS } from '../../constants'
+import { formatDotDate } from '../../format'
+import { takeFlashMessage } from '../../navigation'
+import type { AdminMovie, MovieStatus } from '../../types'
+import { useMovieDeletion } from '../../useMovieDeletion'
 
 type LoadState = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; movies: AdminMovie[] }
 type Filter = 'all' | MovieStatus
