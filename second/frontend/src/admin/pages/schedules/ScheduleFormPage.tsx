@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { AdminApiError, listMovies } from '../../api'
 import { AdminLayout } from '../../components/AdminLayout'
+import { ScheduleDatePicker } from '../../components/ScheduleWeekPicker'
+import { Poster } from '../../components/Poster'
 import { navigate } from '../../navigation'
 import { getSchedule, getScheduleOptions, hasOverlap, jstParts, listSchedules, saveSchedule, scheduleEnd, todayJST, validateScheduleInput, type Schedule, type ScheduleErrors, type ScheduleInput, type ScheduleOptions } from '../../schedules'
 import type { AdminMovie } from '../../types'
@@ -10,7 +12,11 @@ function Field({ name, label, error, children }: { name: string; label: string; 
 }
 
 export function ScheduleFormPage({ scheduleId }: { scheduleId?: string }) {
-  const [input, setInput] = useState<ScheduleInput>(() => ({ movieId: '', screenId: '', date: new URLSearchParams(window.location.search).get('date') || todayJST(), startTime: '', status: 'draft', notes: '' }))
+  const [input, setInput] = useState<ScheduleInput>(() => {
+    const requested = new URLSearchParams(window.location.search).get('date') || ''
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(requested) && jstParts(`${requested}T00:00:00+09:00`).date === requested ? requested : todayJST()
+    return { movieId: '', screenId: '', date, startTime: '', status: 'draft', notes: '' }
+  })
   const [movies, setMovies] = useState<AdminMovie[]>([])
   const [options, setOptions] = useState<ScheduleOptions | null>(null)
   const [original, setOriginal] = useState<Schedule | null>(null)
@@ -20,6 +26,7 @@ export function ScheduleFormPage({ scheduleId }: { scheduleId?: string }) {
   const [errors, setErrors] = useState<ScheduleErrors>({})
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [calendarOpen, setCalendarOpen] = useState(false)
   const [conflicts, setConflicts] = useState<Schedule[]>([])
   const [conflictsReady, setConflictsReady] = useState(false)
   const formRef = useRef<HTMLFormElement>(null)
@@ -99,27 +106,44 @@ export function ScheduleFormPage({ scheduleId }: { scheduleId?: string }) {
       {Boolean(original?.reservationCount) && <p className="admin-alert" role="status">予約履歴があるため作品・日時・スクリーンは変更できません。中止にする場合は予約者への連絡・返金を別途行ってください。</p>}
       {movies.length === 0 && <p className="admin-alert">作品がありません。<a className="admin-link" href="/admin/movies/new">映画情報を登録</a>してください。</p>}
       {error && <p className="admin-alert admin-alert--error" role="alert">{error}</p>}
-      <form className="admin-form schedule-form" ref={formRef} onSubmit={(e) => void submit(e)} noValidate aria-busy={saving}>
-        <fieldset className="admin-card schedule-fields" disabled={saving || ended}>
+      <form className="admin-form schedule-form schedule-form--compact" ref={formRef} onSubmit={(e) => void submit(e)} noValidate aria-busy={saving}>
+        <div className="admin-card schedule-editor">
+          <aside className="schedule-editor__movie" aria-label="選択中の映画">
+            <p className="schedule-movie-preview__eyebrow">上映作品</p>
+            <Poster url={movie?.posterUrl ?? ''} title={movie?.title ?? ''} size="md" />
+            {movie ? <div className="schedule-movie-preview__info"><h2>{movie.title}</h2>{movie.titleEn && <p className="admin-field__hint">{movie.titleEn}</p>}<div className="schedule-movie-preview__tags"><span>{movie.durationMin}分</span>{movie.rating && <span>{movie.rating}</span>}{movie.genre && <span>{movie.genre}</span>}</div>{movie.director && <p className="admin-field__hint">監督：{movie.director}</p>}</div> : null}
+          </aside>
+          <div className="schedule-editor__content">
+        <fieldset className="schedule-fields" disabled={saving || ended}>
           <legend className="admin-visually-hidden">上映回の設定</legend>
           <Field name="movieId" label="上映作品（必須）" error={errors.movieId}><select className="admin-input" {...fieldProps('movieId')} value={input.movieId} disabled={structureLocked} required onChange={(e) => setValue('movieId', e.target.value)}><option value="">作品を選択</option>{movies.map((m) => <option key={m.id} value={m.id}>{m.title}（{m.durationMin}分）</option>)}</select></Field>
-          <div className="admin-form__row admin-form__row--3">
-            <Field name="date" label="上映日（必須）" error={errors.date}><input className="admin-input" type="date" {...fieldProps('date')} value={input.date} disabled={structureLocked} required onChange={(e) => setValue('date', e.target.value)} /></Field>
+          <Field name="date" label="上映日（必須）" error={errors.date}>
+            <button type="button" className="admin-input schedule-date-trigger" {...fieldProps('date')} disabled={structureLocked} aria-required="true" aria-haspopup="dialog" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(true)}>
+              <span>{input.date ? input.date.replaceAll('-', '/') : '上映日を選択'}</span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" stroke="currentColor" strokeWidth="1.5"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>
+            </button>
+          </Field>
+          <div className="admin-form__row admin-form__row--2">
             <Field name="startTime" label="開始時刻（必須）" error={errors.startTime}><input className="admin-input" type="time" {...fieldProps('startTime')} value={input.startTime} disabled={structureLocked} required onChange={(e) => setValue('startTime', e.target.value)} /></Field>
-            <Field name="end" label="終了予定時刻（自動計算）"><input className="admin-input" id="schedule-end" readOnly value={endAt ? `${jstParts(endAt).date} ${jstParts(endAt).time}` : ''} placeholder="作品と開始時刻を選択" /></Field>
+            <div className="admin-field">
+              <span className="admin-field__label" id="schedule-end-label">終了予定時刻（自動計算）</span>
+              <output className="schedule-end-result" id="schedule-end" aria-labelledby="schedule-end-label" aria-live="polite">
+                {endAt ? <time dateTime={endAt}>{jstParts(endAt).date} {jstParts(endAt).time}</time> : <span aria-label="未計算">—</span>}
+              </output>
+            </div>
           </div>
-          <p className="admin-field__hint">日時はすべて日本時間（Asia/Tokyo）です。映画の上映時間から終了時刻を計算し、前後{options?.preparationMinutes}分の清掃・入れ替え時間を確保します。</p>
           <div className="admin-form__row admin-form__row--2">
             <Field name="screenId" label="スクリーン（必須）" error={errors.screenId}><select className="admin-input" {...fieldProps('screenId')} value={input.screenId} disabled={structureLocked} required onChange={(e) => setValue('screenId', e.target.value)}><option value="">スクリーンを選択</option>{options?.screens.map((screen) => <option key={screen.id} value={screen.id}>{screen.name}（{screen.type}・{screen.capacity}席）</option>)}</select></Field>
             <Field name="status" label="公開状態（必須）" error={errors.status}><select className="admin-input" {...fieldProps('status')} value={input.status} disabled={cancelled} required onChange={(e) => setValue('status', e.target.value as ScheduleInput['status'])}><option value="draft">下書き</option><option value="published">公開</option>{scheduleId && <option value="cancelled">中止</option>}</select></Field>
           </div>
           {overlapping && <p className="admin-alert admin-alert--error" role="alert">同じスクリーンの上映と重複しています。前後{options?.preparationMinutes}分の準備時間を確保してください。</p>}
-          {input.screenId && !conflictsReady && <p className="admin-field__hint" role="status">事前の重複情報を取得中、または取得できませんでした。保存時にもサーバーで検証します。</p>}
-          <p className="admin-field__hint">下書きは管理者のみ確認可能です。中止した上映回は削除せず履歴を残します。終了は終了予定時刻から自動判定します。</p>
-          <Field name="notes" label="備考（任意・1000文字以内）" error={errors.notes}><textarea className="admin-input admin-textarea" {...fieldProps('notes')} value={input.notes} onChange={(e) => setValue('notes', e.target.value)} /></Field>
+          <Field name="notes" label="備考" error={errors.notes}><textarea className="admin-input admin-textarea" {...fieldProps('notes')} value={input.notes} onChange={(e) => setValue('notes', e.target.value)} /></Field>
         </fieldset>
         <div className="schedule-form-actions"><a className="admin-btn admin-btn--secondary" href={listPath}>一覧へ戻る</a><button className="admin-btn admin-btn--primary" type="submit" disabled={saving || ended || !movies.length}>{saving ? '保存中…' : scheduleId ? '変更を保存' : '上映回を登録'}</button></div>
+          </div>
+        </div>
       </form>
+      {calendarOpen && <ScheduleDatePicker date={input.date || todayJST()} onClose={() => setCalendarOpen(false)} onApply={(date) => { setValue('date', date); setCalendarOpen(false) }} />}
     </>}
   </AdminLayout>
 }

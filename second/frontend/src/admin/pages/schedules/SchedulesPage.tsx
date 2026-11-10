@@ -3,16 +3,20 @@ import { AdminLayout } from '../../components/AdminLayout'
 import { ScheduleBadge } from '../../components/ScheduleBadge'
 import { ScheduleDeleteDialog } from '../../components/ScheduleDeleteDialog'
 import { ScheduleTimeline } from '../../components/ScheduleTimeline'
+import { ScheduleWeekPicker } from '../../components/ScheduleWeekPicker'
+import { Poster } from '../../components/Poster'
 import { takeFlashMessage } from '../../navigation'
-import { deleteSchedule, getScheduleOptions, jstParts, listSchedules, SCHEDULE_STATUSES, type Schedule, type ScheduleOptions } from '../../schedules'
+import { deleteSchedule, getScheduleOptions, jstParts, listSchedules, todayJST, rangeLabel, weekFromDate, type Schedule, type ScheduleOptions } from '../../schedules'
 
 export function SchedulesPage() {
-  const [date, setDate] = useState(() => new URLSearchParams(window.location.search).get('date') || '2026-05-12')
+  const [date, setDate] = useState(() => {
+    const requested = new URLSearchParams(window.location.search).get('date') || ''
+    return /^\d{4}-\d{2}-\d{2}$/.test(requested) && jstParts(`${requested}T00:00:00+09:00`).date === requested ? requested : todayJST()
+  })
   const [view, setView] = useState<'timeline' | 'table'>('timeline')
-  const [screenId, setScreenId] = useState('')
+  const [weekStart, setWeekStart] = useState(date)
+  const [calendarOpen, setCalendarOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const [status, setStatus] = useState('')
-  const [order, setOrder] = useState('asc')
   const [items, setItems] = useState<Schedule[]>([])
   const [options, setOptions] = useState<ScheduleOptions | null>(null)
   const [loading, setLoading] = useState(true)
@@ -24,17 +28,23 @@ export function SchedulesPage() {
   const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
+    if (!message) return
+    const timer = window.setTimeout(() => setMessage(''), 3000)
+    return () => window.clearTimeout(timer)
+  }, [message])
+
+  useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000)
     return () => window.clearInterval(timer)
   }, [])
 
   useEffect(() => {
     let active = true
-    Promise.all([listSchedules({ date, screenId, q: query, status, order }), getScheduleOptions()])
+    Promise.all([listSchedules({ date, q: query, order: 'asc' }), getScheduleOptions()])
       .then(([schedules, opts]) => { if (active) { setItems(schedules); setOptions(opts); setLoading(false) } })
       .catch((err: unknown) => { if (active) { setError(err instanceof Error ? err.message : '読み込みに失敗しました'); setLoading(false) } })
     return () => { active = false }
-  }, [date, screenId, query, status, order, reload])
+  }, [date, query, reload])
 
   const change = (setter: (value: string) => void, value: string) => {
     if (setter === setDate && value === date) return
@@ -53,18 +63,46 @@ export function SchedulesPage() {
   return <AdminLayout active="schedules" eyebrow="ADMIN / SCHEDULES" title="上映スケジュール管理" actions={
     <a className="admin-btn admin-btn--primary" href={`/admin/schedules/new?date=${encodeURIComponent(date)}`}>＋ 上映回を登録</a>
   }>
-    {message && <p className="admin-alert admin-alert--success" role="status">{message}</p>}
+    {message && <div className="schedule-toast" role="status">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.5"/><path d="m8 12 3 3 5-6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
+      <span>{message}</span>
+      <button type="button" aria-label="通知を閉じる" onClick={() => setMessage('')}>×</button>
+    </div>}
     {error && <div className="admin-alert admin-alert--error" role="alert">{error} <button className="admin-btn admin-btn--secondary admin-btn--sm" onClick={() => { setError(''); setLoading(true); setReload((v) => v + 1) }}>再読み込み</button></div>}
-    <section className="admin-card schedule-filters" aria-label="上映回の絞り込み">
-      <label className="admin-field">上映日（日本時間）<input className="admin-input" type="date" value={date} onChange={(e) => change(setDate, e.target.value)} /></label>
-      <label className="admin-field">スクリーン<select className="admin-input" value={screenId} onChange={(e) => change(setScreenId, e.target.value)}><option value="">すべてのスクリーン</option>{options?.screens.map((screen) => <option key={screen.id} value={screen.id}>{screen.name}</option>)}</select></label>
-      <label className="admin-field">映画タイトル<input className="admin-input" type="search" placeholder="タイトルで検索" value={query} onChange={(e) => change(setQuery, e.target.value)} /></label>
-      <label className="admin-field">公開状態<select className="admin-input" value={status} onChange={(e) => change(setStatus, e.target.value)}><option value="">すべての状態</option>{SCHEDULE_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select></label>
-      <label className="admin-field">開始時刻順<select className="admin-input" value={order} onChange={(e) => change(setOrder, e.target.value)}><option value="asc">早い順</option><option value="desc">遅い順</option></select></label>
+    <section className="admin-card schedule-filters schedule-filters--simple" aria-label="上映回の絞り込み">
+      <label className="admin-field schedule-title-search"><span className="admin-field__label">映画タイトル</span><input className="admin-input" type="search" placeholder="映画タイトルで検索" value={query} onChange={(e) => change(setQuery, e.target.value)} /></label>
+      <div className="admin-field"><span className="admin-field__label" id="schedule-week-label">表示する週（日本時間）</span>
+        <button type="button" className="schedule-range-trigger" aria-labelledby="schedule-week-label schedule-week-value" aria-haspopup="dialog" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(true)}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" stroke="currentColor" strokeWidth="1.5"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>
+          <span id="schedule-week-value">{rangeLabel(weekStart)}</span><span className="schedule-range-trigger__badge">7日間</span>
+        </button>
+      </div>
     </section>
-    <div className="schedule-view-controls"><div className="schedule-week" role="group" aria-label="上映日を選択">{Array.from({ length: 7 }, (_, i) => `2026-05-${12 + i}`).map((day) => <button key={day} className="admin-btn admin-btn--secondary" aria-pressed={date === day} onClick={() => change(setDate, day)}>5/{day.slice(-2)}（{'日月火水木金土'[new Date(`${day}T12:00:00+09:00`).getUTCDay()]}）</button>)}</div><div className="schedule-week" role="group" aria-label="表示形式"><button className="admin-btn admin-btn--secondary" aria-pressed={view === 'timeline'} onClick={() => setView('timeline')}>タイムライン</button><button className="admin-btn admin-btn--secondary" aria-pressed={view === 'table'} onClick={() => setView('table')}>一覧表</button></div></div>
-    <p className="admin-field__hint">日付を指定して8スクリーンの上映回を確認できます。清掃・入れ替え時間：{options?.preparationMinutes ?? '…'}分。下書きもスクリーンを確保します。</p>
-    {view === 'timeline' && date && !loading && !error && options && <ScheduleTimeline date={date} items={items} screens={options.screens.filter((screen) => !screenId || screen.id === screenId)} />}
+    <div className="schedule-view-controls">
+      <div className="schedule-controls-heading">
+        <div className="schedule-date-heading"><span>上映日</span><small>日付タブで1日ずつ切り替え</small></div>
+        <div className="schedule-view-switch" role="group" aria-label="表示形式">
+          <span className="schedule-view-label">表示</span>
+          <div className="schedule-view-segments">
+            <button type="button" aria-pressed={view === 'timeline'} onClick={() => setView('timeline')}>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 2v12M5 4h8M5 8h5M5 12h7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+              タイムライン
+            </button>
+            <button type="button" aria-pressed={view === 'table'} onClick={() => setView('table')}>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="1.5" stroke="currentColor" strokeWidth="1.5" /><path d="M2 6h12M2 10h12M6 2v12" stroke="currentColor" /></svg>
+              一覧表
+            </button>
+          </div>
+        </div>
+      </div>
+      <div className="schedule-week" role="group" aria-label="上映日を選択">
+        {weekFromDate(weekStart).map((day) => <button type="button" key={day.date} className="schedule-date-tab" aria-label={day.label} aria-pressed={date === day.date} onClick={() => change(setDate, day.date)}>
+          <span className="schedule-date-tab__day">{Number(day.date.slice(5, 7))}/{Number(day.date.slice(8))}</span>
+          <span className="schedule-date-tab__weekday">{day.date === jstParts(new Date(now)).date ? '今日' : day.label.slice(day.label.indexOf('（') + 1, -1) + '曜日'}</span>
+        </button>)}
+      </div>
+    </div>
+    {view === 'timeline' && date && !loading && !error && options && <ScheduleTimeline date={date} items={items} screens={options.screens} />}
     <div className="admin-card admin-table-wrap" aria-busy={loading} hidden={view === 'timeline' && Boolean(date) && !loading && !error}>
       {loading ? <p className="admin-state" role="status">読み込み中…</p> : !error && items.length === 0 ? <p className="admin-state">条件に一致する上映回はありません。</p> : !error && <table className="admin-table schedule-table">
         <caption className="admin-visually-hidden">{date || '全日'}の上映スケジュール</caption>
@@ -75,7 +113,7 @@ export function SchedulesPage() {
           const locked = ended || item.status === 'cancelled' || item.reservationCount > 0
           const reason = ended ? '終了済みのため削除できません' : item.status === 'cancelled' ? '中止履歴を保持します' : item.reservationCount > 0 ? '予約履歴があるため削除できません' : undefined
           return <tr key={item.id}>
-            <td><p className="admin-table__name">{item.movieTitle}</p>{item.reservationCount > 0 && <p className="admin-field__hint">予約履歴あり</p>}</td>
+            <td><div className="schedule-movie-cell"><Poster url={item.moviePosterUrl} title={item.movieTitle} size="md" /><div><p className="admin-table__name">{item.movieTitle}</p>{item.reservationCount > 0 && <p className="admin-field__hint">予約履歴あり</p>}</div></div></td>
             <td>{start.date}</td><td><time dateTime={item.startAt}>{start.time}</time></td><td><time dateTime={item.endAt}>{end.date !== start.date && `${end.date} `}{end.time}</time></td><td>{item.screenName}</td><td><ScheduleBadge status={item.status !== 'cancelled' && ended ? 'ended' : item.status} /></td>
             <td><div className="schedule-row-actions">{ended ? <span className="admin-field__hint">編集不可</span> : <a className="admin-btn admin-btn--secondary admin-btn--sm" href={`/admin/schedules/${item.id}/edit`} aria-label={`${item.movieTitle} ${start.time}を編集`}>編集</a>}<button className="admin-btn admin-btn--danger admin-btn--sm" disabled={locked || deleting !== null} title={reason} aria-label={`${item.movieTitle} ${start.time}を削除`} onClick={() => setDeleteTarget(item)}>{deleting === item.id ? '削除中…' : '削除'}</button></div>{reason && <p className="admin-field__hint">{reason}</p>}</td>
           </tr>
@@ -83,6 +121,7 @@ export function SchedulesPage() {
       </table>}
     </div>
     {!loading && !error && <p className="admin-field__hint" role="status">全{items.length}件</p>}
+    {calendarOpen && <ScheduleWeekPicker startDate={weekStart} onClose={() => setCalendarOpen(false)} onApply={(start) => { setWeekStart(start); change(setDate, start); setCalendarOpen(false) }} />}
     {deleteTarget && <ScheduleDeleteDialog item={deleteTarget} busy={deleting !== null} onCancel={() => setDeleteTarget(null)} onConfirm={() => void remove(deleteTarget)} />}
   </AdminLayout>
 }

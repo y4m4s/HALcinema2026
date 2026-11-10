@@ -14,6 +14,7 @@ export type Schedule = {
   id: number
   movieId: string
   movieTitle: string
+  moviePosterUrl: string
   screenId: string
   screenName: string
   startAt: string
@@ -44,4 +45,4 @@ export const saveSchedule = (input: ScheduleInput, id?: string) => request<Sched
 })
 export const deleteSchedule = (id: number) => request<void>(`${BASE}/${id}`, { method: 'DELETE' })
 
-export { jstParts, todayJST, scheduleEnd, hasOverlap, validateScheduleInput } from './schedule-rules'
+export { jstParts, todayJST, scheduleWeek, weekFromDate, rangeLabel, scheduleEnd, hasOverlap, validateScheduleInput } from './schedule-rules'

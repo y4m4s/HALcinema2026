@@ -42,6 +42,7 @@ type adminSchedule struct {
 	ID               int64  `json:"id"`
 	MovieID          string `json:"movieId"`
 	MovieTitle       string `json:"movieTitle"`
+	MoviePosterURL   string `json:"moviePosterUrl"`
 	ScreenID         string `json:"screenId"`
 	ScreenName       string `json:"screenName"`
 	StartAt          string `json:"startAt"`
@@ -114,14 +115,14 @@ func (s *scheduleStore) migrate(ctx context.Context) error {
 	return tx.Commit()
 }
 
-const scheduleSelect = `SELECT s.id, s.movie_id, m.title, s.screen_id, scr.name,
+const scheduleSelect = `SELECT s.id, s.movie_id, m.title, COALESCE(m.poster_url, ''), s.screen_id, scr.name,
     s.start_at, s.end_at, s.status, s.notes,
     (SELECT COUNT(*) FROM reservations r WHERE r.schedule_id = s.id), s.created_at, s.updated_at
     FROM schedules s JOIN movies m ON m.id = s.movie_id JOIN screens scr ON scr.id = s.screen_id`
 
 func scanSchedule(row interface{ Scan(...any) error }) (adminSchedule, error) {
 	var s adminSchedule
-	err := row.Scan(&s.ID, &s.MovieID, &s.MovieTitle, &s.ScreenID, &s.ScreenName,
+	err := row.Scan(&s.ID, &s.MovieID, &s.MovieTitle, &s.MoviePosterURL, &s.ScreenID, &s.ScreenName,
 		&s.StartAt, &s.EndAt, &s.Status, &s.Notes, &s.ReservationCount, &s.CreatedAt, &s.UpdatedAt)
 	s.DisplayStatus = s.Status
 	if end, e := time.Parse(time.RFC3339, s.EndAt); e == nil && !end.After(time.Now()) && s.Status != "cancelled" {

@@ -8,6 +8,16 @@ export function jstParts(value: string | Date) {
   return { date: iso.slice(0, 10), time: iso.slice(11, 16) }
 }
 export const todayJST = () => jstParts(new Date()).date
+export function scheduleWeek(now: Date) {
+  const first = Date.parse(`${jstParts(now).date}T00:00:00Z`)
+  return Array.from({ length: 7 }, (_, index) => {
+    const day = new Date(first + index * 86_400_000)
+    return {
+      date: day.toISOString().slice(0, 10),
+      label: `${day.getUTCMonth() + 1}/${day.getUTCDate()}（${'日月火水木金土'[day.getUTCDay()]}）`,
+    }
+  })
+}
 export function scheduleEnd(date: string, clock: string, duration: number) {
   if (!date || !clock || !duration) return ''
   const start = new Date(`${date}T${clock}:00+09:00`)
@@ -27,4 +37,10 @@ export function validateScheduleInput(input: ScheduleInput): ScheduleErrors {
   if (!['draft', 'published', 'cancelled'].includes(input.status)) errors.status = '公開状態を選択してください'
   if ([...input.notes.trim()].length > 1000) errors.notes = '備考は1000文字以内で入力してください'
   return errors
+}
+
+export const weekFromDate = (date: string) => scheduleWeek(new Date(`${date}T12:00:00+09:00`))
+export const rangeLabel = (start: string) => {
+  const end = weekFromDate(start)[6].date
+  return `${start.replaceAll('-', '/')} 〜 ${end.replaceAll('-', '/')}`
 }

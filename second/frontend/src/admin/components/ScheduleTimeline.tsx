@@ -1,5 +1,6 @@
 import { jstParts, type Schedule, type Screen } from '../schedules'
 import { ScheduleBadge } from './ScheduleBadge'
+import { Poster } from './Poster'
 
 export function ScheduleTimeline({ date, items, screens }: { date: string; items: Schedule[]; screens: Screen[] }) {
   const midnight = Date.parse(`${date}T00:00:00+09:00`)
@@ -8,7 +9,7 @@ export function ScheduleTimeline({ date, items, screens }: { date: string; items
   const last = Math.max(22 * 60, ...items.map((item) => minute(item.endAt)))
   const start = Math.floor(first / 60) * 60
   const end = Math.ceil(last / 60) * 60
-  const scale = 1.4
+  const scale = 1.8
   const ticks = Array.from({ length: (end - start) / 60 + 1 }, (_, i) => start + i * 60)
   return <section className="admin-card timeline" aria-label={`${date}のスクリーン別タイムライン`}>
     <div className="timeline-heading"><h2>上映スケジュール</h2><span>{date}（日本時間）</span></div>
@@ -19,7 +20,8 @@ export function ScheduleTimeline({ date, items, screens }: { date: string; items
         <div className="timeline-track" style={{ width: (end - start) * scale }}>
           {ticks.map((tick) => <span className="timeline-gridline" key={tick} style={{ left: (tick - start) * scale }} />)}
           {items.filter((item) => item.screenId === screen.id).map((item) => <a key={item.id} className={`timeline-show timeline-show--${item.status}`} href={`/admin/schedules/${item.id}/edit`} style={{ left: (minute(item.startAt) - start) * scale, width: Math.max(1, (minute(item.endAt) - minute(item.startAt)) * scale) }} title={`${item.movieTitle} ${jstParts(item.startAt).time}〜${jstParts(item.endAt).time}`}>
-            <strong>{item.movieTitle}</strong><span>{jstParts(item.startAt).time}〜{jstParts(item.endAt).date !== date ? '翌 ' : ''}{jstParts(item.endAt).time}</span><ScheduleBadge status={item.displayStatus} />
+            <Poster url={item.moviePosterUrl} title={item.movieTitle} size="sm" />
+            <div className="timeline-show__content"><strong>{item.movieTitle}</strong><span>{jstParts(item.startAt).time}〜{jstParts(item.endAt).date !== date ? '翌 ' : ''}{jstParts(item.endAt).time}</span><ScheduleBadge status={item.displayStatus} /></div>
           </a>)}
         </div>
       </div>)}

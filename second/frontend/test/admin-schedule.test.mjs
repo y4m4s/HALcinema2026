@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { hasOverlap, jstParts, scheduleEnd, validateScheduleInput } from '../src/admin/schedule-rules.ts'
+import { hasOverlap, jstParts, scheduleWeek, weekFromDate, rangeLabel, scheduleEnd, validateScheduleInput } from '../src/admin/schedule-rules.ts'
 import { matchAdminRoute } from '../src/admin/routes.ts'
 
 test('管理画面の上映スケジュール3ルートを解決する', () => {
@@ -19,6 +19,20 @@ test('JSTで日付をまたぐ終了時刻を自動計算する', () => {
 })
 
 const screening = { id: 1, screenId: 'SCR001', startAt: '2099-11-20T23:30:00+09:00', endAt: '2099-11-21T01:06:00+09:00', status: 'draft' }
+test('カレンダーで選んだ日から7日間のタブと表示期間が一致する', () => {
+  assert.equal(weekFromDate('2026-12-29')[0].date, '2026-12-29')
+  assert.equal(weekFromDate('2026-12-29')[6].date, '2027-01-04')
+  assert.equal(rangeLabel('2026-12-29'), '2026/12/29 〜 2027/01/04')
+  assert.equal(rangeLabel('2028-02-27'), '2028/02/27 〜 2028/03/04')
+})
+test('日付ボタンは日本時間の今日から7日間となり、月末・年末も連続する', () => {
+  const week = scheduleWeek(new Date('2026-12-30T15:00:00Z'))
+  assert.equal(week.length, 7)
+  assert.deepEqual(week[0], { date: '2026-12-31', label: '12/31（木）' })
+  assert.deepEqual(week[1], { date: '2027-01-01', label: '1/1（金）' })
+  assert.equal(week[6].date, '2027-01-06')
+  assert.equal(scheduleWeek(new Date('2026-12-30T14:59:59Z'))[0].date, '2026-12-30')
+})
 test('準備時間15分の境界・前後・別スクリーン・自己除外・中止', () => {
   const conflict = (start, end, screen = 'SCR001', items = [screening], exclude) => hasOverlap(start, end, screen, items, 15, exclude)
   assert.equal(conflict('2099-11-21T01:20:00+09:00', '2099-11-21T03:00:00+09:00'), true)
