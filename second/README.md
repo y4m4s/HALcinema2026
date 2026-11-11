@@ -86,7 +86,7 @@ npm.cmd run dev
   - `http://localhost:5173/admin/movies/M001/edit` - 映画の編集（`M001` は作品ID）
 - `http://localhost:5173/admin/schedules` - スケジュール管理（準備中）
 - `http://localhost:5173/admin/sales` - 売上管理（準備中）
-- `http://localhost:5173/admin/reservations` - 上映回の座席状況、予約の登録・検索・編集・取消、座席マスタ管理
+- `http://localhost:5173/admin/reservations` - 上映回の座席状況、座席図からの予約詳細確認、予約の登録・編集・取消
 
 管理画面のページは `frontend/src/admin/pages/` に機能ごとのフォルダで置いています（`movies/`・`schedules/`・`sales/`・`reservations/`）。URL は `frontend/src/admin/routes.ts`、表示するページは `frontend/src/admin/AdminApp.tsx`、サイドバーのメニューは `frontend/src/admin/components/AdminLayout.tsx` で設定します。
 
