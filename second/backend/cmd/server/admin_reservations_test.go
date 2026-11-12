@@ -28,6 +28,15 @@ func TestAdminReservationUpdateAndCancel(t *testing.T) {
 	if err != nil || len(item.Seats) != 1 || item.Seats[0] != free[0] {
 		t.Fatalf("detail: %+v, %v", item, err)
 	}
+	_, err = store.adminUpdateReservation(ctx, created.ReservationID, adminReservationUpdate{Customer: req.Customer, Status: "used"})
+	var validation validationError
+	if !errors.As(err, &validation) {
+		t.Fatalf("marking attendance must be rejected: %v", err)
+	}
+	item, err = store.adminReservation(ctx, created.ReservationID)
+	if err != nil || item.Status != "confirmed" {
+		t.Fatalf("rejected attendance update changed reservation: %+v, %v", item, err)
+	}
 	occupied, err := store.adminScheduleSeats(ctx, item.ScheduleID)
 	if err != nil {
 		t.Fatal(err)
@@ -110,6 +119,44 @@ func TestAdminSeatCRUD(t *testing.T) {
 	if err := store.adminDeleteSeat(ctx, seat.ID); !errors.Is(err, errSeatNotFound) {
 		t.Fatalf("second delete = %v", err)
 	}
+}
+
+func TestAdminSeatChangesReachPurchaseAvailability(t *testing.T) {
+	store, _ := newTestReservationStore(t)
+	ctx := context.Background()
+	req := reservationCreateRequest{
+		MovieID: "1", Screen: "1", Start: "17:00", End: "19:26", Date: testShowDate,
+	}
+	seat, err := store.adminCreateSeat(ctx, adminSeatInput{ScreenID: "SCR001", Code: "Z99", Active: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertActive := func(want bool) {
+		t.Helper()
+		availability, err := store.Availability(ctx, req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := containsString(availability.ActiveSeats, seat.Code); got != want {
+			t.Fatalf("active seat %s = %v, want %v", seat.Code, got, want)
+		}
+		if containsString(availability.ReservedSeats, seat.Code) {
+			t.Fatal("unreserved seat must not be reported as reserved")
+		}
+	}
+	assertActive(true)
+	if _, err := store.adminUpdateSeat(ctx, seat.ID, adminSeatInput{ScreenID: "SCR001", Code: seat.Code, Active: false}); err != nil {
+		t.Fatal(err)
+	}
+	assertActive(false)
+	if _, err := store.adminUpdateSeat(ctx, seat.ID, adminSeatInput{ScreenID: "SCR001", Code: seat.Code, Active: true}); err != nil {
+		t.Fatal(err)
+	}
+	assertActive(true)
+	if err := store.adminDeleteSeat(ctx, seat.ID); err != nil {
+		t.Fatal(err)
+	}
+	assertActive(false)
 }
 
 func TestAdminSeatHistoryMigration(t *testing.T) {

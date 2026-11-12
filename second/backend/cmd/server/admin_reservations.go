@@ -14,7 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-type adminSchedule struct {
+type reservationAdminSchedule struct {
 	ID         int64  `json:"id"`
 	MovieID    string `json:"movieId"`
 	MovieTitle string `json:"movieTitle"`
@@ -24,7 +24,7 @@ type adminSchedule struct {
 	EndAt      string `json:"endAt"`
 }
 
-type adminScreen struct {
+type reservationAdminScreen struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 }
@@ -42,10 +42,10 @@ type adminPaymentMethod struct {
 }
 
 type adminReservationMeta struct {
-	Schedules      []adminSchedule      `json:"schedules"`
-	Screens        []adminScreen        `json:"screens"`
-	TicketTypes    []adminTicketType    `json:"ticketTypes"`
-	PaymentMethods []adminPaymentMethod `json:"paymentMethods"`
+	Schedules      []reservationAdminSchedule `json:"schedules"`
+	Screens        []reservationAdminScreen   `json:"screens"`
+	TicketTypes    []adminTicketType          `json:"ticketTypes"`
+	PaymentMethods []adminPaymentMethod       `json:"paymentMethods"`
 }
 
 type adminSeat struct {
@@ -282,13 +282,13 @@ func writeAdminSeatError(c *gin.Context, err error) {
 }
 
 func (s *reservationStore) adminMeta(ctx context.Context) (adminReservationMeta, error) {
-	result := adminReservationMeta{Schedules: []adminSchedule{}, Screens: []adminScreen{}, TicketTypes: []adminTicketType{}, PaymentMethods: []adminPaymentMethod{}}
+	result := adminReservationMeta{Schedules: []reservationAdminSchedule{}, Screens: []reservationAdminScreen{}, TicketTypes: []adminTicketType{}, PaymentMethods: []adminPaymentMethod{}}
 	rows, err := s.db.QueryContext(ctx, `SELECT sch.id, sch.movie_id, m.title, sch.screen_id, scr.name, sch.start_at, sch.end_at FROM schedules sch JOIN movies m ON m.id = sch.movie_id JOIN screens scr ON scr.id = sch.screen_id ORDER BY sch.start_at, sch.id`)
 	if err != nil {
 		return result, err
 	}
 	for rows.Next() {
-		var v adminSchedule
+		var v reservationAdminSchedule
 		if err = rows.Scan(&v.ID, &v.MovieID, &v.MovieTitle, &v.ScreenID, &v.ScreenName, &v.StartAt, &v.EndAt); err != nil {
 			break
 		}
@@ -306,7 +306,7 @@ func (s *reservationStore) adminMeta(ctx context.Context) (adminReservationMeta,
 		return result, err
 	}
 	for rows.Next() {
-		var v adminScreen
+		var v reservationAdminScreen
 		if err = rows.Scan(&v.ID, &v.Name); err != nil {
 			break
 		}
@@ -541,7 +541,7 @@ func (s *reservationStore) adminUpdateReservation(ctx context.Context, no string
 	if newStatus == "" {
 		newStatus = oldStatus
 	}
-	if newStatus != oldStatus && !(oldStatus == "pending" && newStatus == "confirmed") && !(oldStatus == "confirmed" && newStatus == "used") {
+	if newStatus != oldStatus && !(oldStatus == "pending" && newStatus == "confirmed") {
 		return adminReservation{}, validationError("この予約状態には変更できません。")
 	}
 	if req.Seats != nil {

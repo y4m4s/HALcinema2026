@@ -30,7 +30,7 @@ func TestReservationStoreCreateAndAvailability(t *testing.T) {
 	}
 	defer memberStore.Close()
 
-	store, err := newReservationStore(memberStore.db)
+	store, err := newFixtureReservationStore(memberStore.db)
 	if err != nil {
 		t.Fatalf("newReservationStore() error = %v", err)
 	}
@@ -164,7 +164,7 @@ func TestReservationStoreConcurrentCreateSameSeat(t *testing.T) {
 	}
 	defer memberStore.Close()
 
-	store, err := newReservationStore(memberStore.db)
+	store, err := newFixtureReservationStore(memberStore.db)
 	if err != nil {
 		t.Fatalf("newReservationStore() error = %v", err)
 	}
@@ -262,7 +262,7 @@ func TestReservationStoreConcurrentIdempotentRetry(t *testing.T) {
 	}
 	defer memberStore.Close()
 
-	store, err := newReservationStore(memberStore.db)
+	store, err := newFixtureReservationStore(memberStore.db)
 	if err != nil {
 		t.Fatalf("newReservationStore() error = %v", err)
 	}
@@ -366,7 +366,7 @@ func TestReservationStoreMigratesIdempotencyTable(t *testing.T) {
 	if _, err := memberStore.db.Exec(`DROP TABLE reservation_idempotency_keys`); err != nil {
 		t.Fatalf("drop idempotency table error = %v", err)
 	}
-	if _, err := newReservationStore(memberStore.db); err != nil {
+	if _, err := newFixtureReservationStore(memberStore.db); err != nil {
 		t.Fatalf("newReservationStore() idempotency migration error = %v", err)
 	}
 
@@ -397,7 +397,7 @@ func TestReservationStoreCreateMultipleSeats(t *testing.T) {
 	}
 	defer memberStore.Close()
 
-	store, err := newReservationStore(memberStore.db)
+	store, err := newFixtureReservationStore(memberStore.db)
 	if err != nil {
 		t.Fatalf("newReservationStore() error = %v", err)
 	}
@@ -458,7 +458,7 @@ func TestReservationStoreKonbiniHoldExpires(t *testing.T) {
 	}
 	defer memberStore.Close()
 
-	store, err := newReservationStore(memberStore.db)
+	store, err := newFixtureReservationStore(memberStore.db)
 	if err != nil {
 		t.Fatalf("newReservationStore() error = %v", err)
 	}
@@ -592,7 +592,7 @@ func TestReservationStoreCreateWithGroupCoupon(t *testing.T) {
 	}
 	defer memberStore.Close()
 
-	store, err := newReservationStore(memberStore.db)
+	store, err := newFixtureReservationStore(memberStore.db)
 	if err != nil {
 		t.Fatalf("newReservationStore() error = %v", err)
 	}
@@ -685,7 +685,7 @@ func TestReservationStoreMigratesPriceSnapshot(t *testing.T) {
 			t.Fatalf("drop reservations.%s error = %v", column, err)
 		}
 	}
-	migrated, err := newReservationStore(db)
+	migrated, err := newFixtureReservationStore(db)
 	if err != nil {
 		t.Fatalf("newReservationStore() price snapshot migration error = %v", err)
 	}
@@ -712,7 +712,7 @@ func newTestReservationStore(t *testing.T) (*reservationStore, *sql.DB) {
 	}
 	t.Cleanup(func() { memberStore.Close() })
 
-	store, err := newReservationStore(memberStore.db)
+	store, err := newFixtureReservationStore(memberStore.db)
 	if err != nil {
 		t.Fatalf("newReservationStore() error = %v", err)
 	}
@@ -765,7 +765,7 @@ func TestReservationStorePreviewCoupon(t *testing.T) {
 	}
 	defer memberStore.Close()
 
-	store, err := newReservationStore(memberStore.db)
+	store, err := newFixtureReservationStore(memberStore.db)
 	if err != nil {
 		t.Fatalf("newReservationStore() error = %v", err)
 	}
@@ -808,7 +808,7 @@ func TestReservationStoreMigratesLegacyGroupCoupon(t *testing.T) {
 		t.Fatalf("legacy reservation coupon update error = %v", err)
 	}
 
-	if _, err := newReservationStore(memberStore.db); err != nil {
+	if _, err := newFixtureReservationStore(memberStore.db); err != nil {
 		t.Fatalf("newReservationStore() migration error = %v", err)
 	}
 
@@ -855,7 +855,7 @@ func TestReservationStoreMigratesLegacyPaymentIDs(t *testing.T) {
 
 	forceLegacyPaymentTable(t, memberStore.db)
 
-	if _, err := newReservationStore(memberStore.db); err != nil {
+	if _, err := newFixtureReservationStore(memberStore.db); err != nil {
 		t.Fatalf("newReservationStore() payment migration error = %v", err)
 	}
 
@@ -895,7 +895,7 @@ func TestReservationRoutesCreate(t *testing.T) {
 	}
 	defer memberStore.Close()
 
-	store, err := newReservationStore(memberStore.db)
+	store, err := newFixtureReservationStore(memberStore.db)
 	if err != nil {
 		t.Fatalf("newReservationStore() error = %v", err)
 	}
@@ -1025,7 +1025,7 @@ func TestReservationStoreSeparatesShowDates(t *testing.T) {
 	}
 	defer memberStore.Close()
 
-	store, err := newReservationStore(memberStore.db)
+	store, err := newFixtureReservationStore(memberStore.db)
 	if err != nil {
 		t.Fatalf("newReservationStore() error = %v", err)
 	}
@@ -1104,7 +1104,7 @@ func TestReservationStoreServiceDayPrice(t *testing.T) {
 	}
 	defer memberStore.Close()
 
-	store, err := newReservationStore(memberStore.db)
+	store, err := newFixtureReservationStore(memberStore.db)
 	if err != nil {
 		t.Fatalf("newReservationStore() error = %v", err)
 	}
@@ -1473,4 +1473,15 @@ func applySQLFile(t *testing.T, dbPath string, sqlPath string) {
 	if _, err := db.Exec(string(contents)); err != nil {
 		t.Fatalf("Exec(%q) error = %v", sqlPath, err)
 	}
+}
+
+// The seed showtimes are fixed in May 2026. Freeze only the booking eligibility
+// clock, while seat holds/payment expiration continue to use the real clock.
+func newFixtureReservationStore(db *sql.DB) (*reservationStore, error) {
+	store, err := newReservationStore(db)
+	if err != nil {
+		return nil, err
+	}
+	store.bookingNow = func() time.Time { return time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC) }
+	return store, nil
 }
