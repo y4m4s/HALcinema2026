@@ -15,6 +15,7 @@ DROP TRIGGER IF EXISTS trg_schedules_no_overlap_update;
 DROP TABLE IF EXISTS member_sessions;
 DROP TABLE IF EXISTS reservation_idempotency_keys;
 DROP TABLE IF EXISTS payments;
+DROP TABLE IF EXISTS reservation_seat_history;
 DROP TABLE IF EXISTS reservation_seats;
 DROP TABLE IF EXISTS reservation_details;
 DROP TABLE IF EXISTS reservations;
@@ -297,6 +298,13 @@ CREATE TABLE reservation_seats (
     created_at             TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     PRIMARY KEY (reservation_detail_id, seat_id),
     UNIQUE (schedule_id, seat_id)
+);
+
+-- 取消・期限切れで割当座席を解放した後も、予約時の座席番号を表示する。
+CREATE TABLE reservation_seat_history (
+    reservation_id  INTEGER NOT NULL REFERENCES reservations(id) ON DELETE CASCADE,
+    seat_code       TEXT    NOT NULL,
+    PRIMARY KEY (reservation_id, seat_code)
 );
 
 -- ============================================================

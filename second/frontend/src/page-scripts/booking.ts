@@ -12,6 +12,7 @@ import { TermsStep } from '../components/booking/TermsStep'
 import { TicketsStep } from '../components/booking/TicketsStep'
 import { escapeAttr, escapeHtml, formatCardNumber, formatYen } from '../components/booking/utils'
 import { SERVICE_DAY_PRICE, THREE_D_EXTRA_FEE, TICKET_TYPES } from '../data/pricing'
+import { rowLabel, seatLayoutForCapacity } from '../data/seatLayout'
 
 import { MOVIES, SCREENS, DATES, TODAY_DATE, formatDateLabel, getMovieStatus, isCurseServiceDay, isMoviePlayingOn } from './data'
 import {
@@ -59,14 +60,6 @@ const INPUT_LIMITS = {
   cardNumber: 16,
   cardCvc: 3,
   cardHolder: 40,
-}
-
-const SCREEN_SEAT_LAYOUTS = {
-  // colBlocks: 縦通路で区切る左右ブロックの座席数（合計=columns）
-  // rowBlocks: 横通路で区切る前後ブロックの行数（合計=rows）
-  200: { rows: 10, columns: 20, colBlocks: [7, 6, 7], rowBlocks: [3, 4, 3] },
-  120: { rows: 8, columns: 15, colBlocks: [5, 5, 5], rowBlocks: [4, 4] },
-  70: { rows: 7, columns: 10, colBlocks: [5, 5], rowBlocks: [7] },
 }
 
 const PAYMENT_METHODS = [
@@ -1353,7 +1346,7 @@ export function runBooking() {
 
   function getSeatLayout(screen = getScreen()) {
     const seatCount = Number(screen?.seats) || 96
-    const preset = SCREEN_SEAT_LAYOUTS[seatCount] || createSeatLayoutByCapacity(seatCount)
+    const preset = seatLayoutForCapacity(seatCount)
     const colBlocks = preset.colBlocks && preset.colBlocks.length ? preset.colBlocks : [preset.columns]
     const rowBlocks = preset.rowBlocks && preset.rowBlocks.length ? preset.rowBlocks : [preset.rows]
     return {
@@ -1507,19 +1500,11 @@ function getStepIndex(stepId) {
   return index >= 0 ? index : 0
 }
 
-function createSeatLayoutByCapacity(seatCount) {
-  const columns = seatCount >= 160 ? 20 : seatCount >= 100 ? 15 : 10
-  return {
-    rows: Math.ceil(seatCount / columns),
-    columns,
-  }
-}
-
 function getSeatRows(layout) {
   let remaining = layout.seatCount
   return Array.from({ length: layout.rows }, (_, rowIndex) => {
     const seatTotal = Math.min(layout.columns, remaining)
-    const label = getRowLabel(rowIndex)
+    const label = rowLabel(rowIndex)
     remaining -= seatTotal
     return {
       label,
@@ -1558,12 +1543,6 @@ function getRowAisleIndices(rowBlocks) {
     indices.add(acc - 1)
   }
   return indices
-}
-
-function getRowLabel(index) {
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
-  if (index < alphabet.length) return alphabet[index]
-  return `${alphabet[Math.floor(index / alphabet.length) - 1]}${alphabet[index % alphabet.length]}`
 }
 
 function hashString(value) {

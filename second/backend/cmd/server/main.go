@@ -53,6 +53,7 @@ func main() {
 
 		registerMemberRoutes(api, memberStore)
 		registerReservationRoutes(api, reservationStore, memberStore)
+		registerReservationAdminRoutes(api, reservationStore)
 		// TODO: 管理者の認証を入れるまでは、誰でも作品を登録・更新・削除できる。
 		registerMovieAdminRoutes(api, movieStore, posters)
 	}

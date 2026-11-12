@@ -24,7 +24,7 @@ DBは `db/schema.sql`（テーブル定義）と `db/seed.sql`（初期データ
 
 ```bash
 # macOS / Linux
-./second/db/init.sh
+bash ./second/db/init.sh
 ```
 
 スクリプトは内部で `go run ./cmd/dbinit` を呼び出し、`schema.sql` → `seed.sql` の順に適用します。`schema.sql` は各テーブルを `DROP TABLE IF EXISTS` してから作り直すため、**何度実行しても安全**です（毎回まっさらな初期データ状態に戻るので、DBをリセットしたいときにも使えます）。
@@ -43,6 +43,24 @@ go run ./cmd/dbinit
 ## 開発
 
 フロントエンドの開発コマンドから、Gin バックエンドも同時に起動します。
+
+### macOS（ターミナル）
+
+Node.js（npm）と Go を用意し、リポジトリのルートから実行します。
+
+```bash
+# 初回のみ：DB とフロントエンドの依存パッケージを準備
+bash ./second/db/init.sh
+cd second/frontend
+npm ci
+
+# サーバーを起動
+npm run dev
+```
+
+2回目以降は `second/frontend` で `npm run dev` を実行します。既存の DB を初期化し直すと登録データが消えるため、初期化スクリプトは通常の起動時には実行しません。
+
+### Windows（PowerShell）
 
 ```powershell
 cd second/frontend
@@ -68,11 +86,13 @@ npm.cmd run dev
   - `http://localhost:5173/admin/movies/M001/edit` - 映画の編集（`M001` は作品ID）
 - `http://localhost:5173/admin/schedules` - スケジュール管理（準備中）
 - `http://localhost:5173/admin/sales` - 売上管理（準備中）
-- `http://localhost:5173/admin/reservations` - 座席/予約管理（準備中）
+- `http://localhost:5173/admin/reservations` - 上映回の座席状況、座席図からの予約詳細確認、予約の登録・編集・取消
 
 管理画面のページは `frontend/src/admin/pages/` に機能ごとのフォルダで置いています（`movies/`・`schedules/`・`sales/`・`reservations/`）。URL は `frontend/src/admin/routes.ts`、表示するページは `frontend/src/admin/AdminApp.tsx`、サイドバーのメニューは `frontend/src/admin/components/AdminLayout.tsx` で設定します。
 
 管理画面からアップロードしたポスター画像は `second/uploads/posters/` に保存されます（Git 管理対象外）。保存先は環境変数 `POSTER_UPLOAD_DIR` で変更できます。管理者の認証はまだ実装していません。
+
+座席/予約管理の取消は履歴を残したまま座席を解放します。支払済み予約の返金は自動実行されません。管理者認証が未実装のため、個人情報を含む管理APIを外部公開しないでください。
 
 `npm.cmd run build` 後は、Gin からビルド済みの React アプリを配信できます。
 
