@@ -99,6 +99,7 @@ type reservationCustomer struct {
 type reservationAvailabilityResponse struct {
 	ScheduleID    string   `json:"scheduleId"`
 	ReservedSeats []string `json:"reservedSeats"`
+	ActiveSeats   []string `json:"activeSeats"`
 }
 
 type scheduleAvailabilityItem struct {
@@ -880,6 +881,26 @@ func (s *reservationStore) Availability(ctx context.Context, req reservationCrea
 		return reservationAvailabilityResponse{}, err
 	}
 
+	// The purchase screen must also exclude seats stopped or removed by admins.
+	activeRows, err := s.db.QueryContext(ctx, `SELECT seat_code FROM seats WHERE screen_id = ? AND is_active = 1 ORDER BY seat_code`, showtime.screenID)
+	if err != nil {
+		return reservationAvailabilityResponse{}, err
+	}
+	activeSeats := []string{}
+	for activeRows.Next() {
+		var code string
+		if err := activeRows.Scan(&code); err != nil {
+			activeRows.Close()
+			return reservationAvailabilityResponse{}, err
+		}
+		activeSeats = append(activeSeats, code)
+	}
+	err = activeRows.Err()
+	activeRows.Close()
+	if err != nil {
+		return reservationAvailabilityResponse{}, err
+	}
+
 	rows, err := s.db.QueryContext(
 		ctx,
 		`SELECT st.seat_code
@@ -916,6 +937,7 @@ func (s *reservationStore) Availability(ctx context.Context, req reservationCrea
 	return reservationAvailabilityResponse{
 		ScheduleID:    strconv.FormatInt(showtime.id, 10),
 		ReservedSeats: reservedSeats,
+		ActiveSeats:   activeSeats,
 	}, nil
 }
 

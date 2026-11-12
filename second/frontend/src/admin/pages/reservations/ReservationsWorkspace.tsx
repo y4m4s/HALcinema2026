@@ -92,14 +92,14 @@ export function ReservationsWorkspace() {
   }, [scheduleId, revision, seatsKey])
 
   useEffect(() => {
-    if (!selectedNo) return
+    if (!selectedNo || mode !== 'view') return
     let active = true
     getAdminReservation(selectedNo).then((data) => {
       if (!active) return
       setSelected(data); setCustomer(data.customer); setSeatCodes(data.seats); setNextStatus(data.status)
     }).catch((err: unknown) => { if (active) setError(message(err)) })
     return () => { active = false }
-  }, [selectedNo, revision])
+  }, [selectedNo, revision, mode])
 
   useEffect(() => {
     if (!editorOpen) return
@@ -250,7 +250,7 @@ export function ReservationsWorkspace() {
             <div><dt>座席</dt><dd>{selected.seats.join(' / ') || '—'}</dd></div>
             <div><dt>券種</dt><dd>{selected.tickets?.map((ticket) => `${ticket.name} × ${ticket.count}`).join(' / ') || '—'}</dd></div>
             <div><dt>支払</dt><dd>{selected.paymentMethod || '記録なし'} · {paymentStatusLabels[selected.paymentStatus] || selected.paymentStatus || '記録なし'} · {yen(selected.amount)}</dd></div>
-          </dl><p className="reservation-note">{statusDescriptions[selected.status]}</p><div className="reservation-actions"><button className="admin-btn admin-btn--secondary" type="button" onClick={() => setMode('edit')}>編集</button>
+          </dl><p className="reservation-note">{statusDescriptions[selected.status]}</p><div className="reservation-actions"><button className="admin-btn admin-btn--secondary" type="button" disabled={busy} onClick={() => setMode('edit')}>編集</button>
             {(selected.status === 'pending' || selected.status === 'confirmed') && <button className="admin-btn admin-btn--danger" type="button" disabled={busy} onClick={cancelReservation}>予約を取り消す</button>}</div>
             <p className="reservation-note">取消後も履歴は残ります。支払済みの返金は自動では行われません。</p></>}
           {(mode === 'create' || mode === 'edit') && <form className="reservation-form" onSubmit={saveReservation}>

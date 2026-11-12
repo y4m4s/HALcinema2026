@@ -155,6 +155,7 @@ export function runBooking() {
     confirmationCopied: false,
     confirmationCopyTimer: 0,
     dbReservedSeats: [],
+    dbActiveSeats: null,
     availabilityKey: '',
     availabilityLoading: false,
     submittingReservation: false,
@@ -926,8 +927,9 @@ export function runBooking() {
 
       const reserved = Array.isArray(result.reservedSeats) ? result.reservedSeats : []
       state.dbReservedSeats = reserved
+      state.dbActiveSeats = Array.isArray(result.activeSeats) ? result.activeSeats : null
       if (state.selectedSeats.length) {
-        const reservedSet = new Set(reserved)
+        const reservedSet = getUnavailableSeats()
         const nextSeats = state.selectedSeats.filter(seat => !reservedSet.has(seat))
         if (nextSeats.length !== state.selectedSeats.length) {
           state.selectedSeats = nextSeats
@@ -937,7 +939,10 @@ export function runBooking() {
         }
       }
     } catch {
-      if (state.availabilityKey === key) state.dbReservedSeats = []
+      if (state.availabilityKey === key) {
+        state.dbReservedSeats = []
+        state.dbActiveSeats = null
+      }
     } finally {
       if (state.availabilityKey === key) {
         state.availabilityLoading = false
@@ -1359,7 +1364,16 @@ export function runBooking() {
   }
 
   function getUnavailableSeats() {
-    return new Set(state.dbReservedSeats || [])
+    const unavailable = new Set(state.dbReservedSeats || [])
+    if (state.dbActiveSeats !== null) {
+      const active = new Set(state.dbActiveSeats)
+      for (const row of getSeatRows(getSeatLayout())) {
+        for (const code of row.seats) {
+          if (!active.has(code)) unavailable.add(code)
+        }
+      }
+    }
+    return unavailable
   }
 
   function updateUrl() {

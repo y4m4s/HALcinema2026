@@ -112,6 +112,44 @@ func TestAdminSeatCRUD(t *testing.T) {
 	}
 }
 
+func TestAdminSeatChangesReachPurchaseAvailability(t *testing.T) {
+	store, _ := newTestReservationStore(t)
+	ctx := context.Background()
+	req := reservationCreateRequest{
+		MovieID: "1", Screen: "1", Start: "17:00", End: "19:26", Date: testShowDate,
+	}
+	seat, err := store.adminCreateSeat(ctx, adminSeatInput{ScreenID: "SCR001", Code: "Z99", Active: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertActive := func(want bool) {
+		t.Helper()
+		availability, err := store.Availability(ctx, req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := containsString(availability.ActiveSeats, seat.Code); got != want {
+			t.Fatalf("active seat %s = %v, want %v", seat.Code, got, want)
+		}
+		if containsString(availability.ReservedSeats, seat.Code) {
+			t.Fatal("unreserved seat must not be reported as reserved")
+		}
+	}
+	assertActive(true)
+	if _, err := store.adminUpdateSeat(ctx, seat.ID, adminSeatInput{ScreenID: "SCR001", Code: seat.Code, Active: false}); err != nil {
+		t.Fatal(err)
+	}
+	assertActive(false)
+	if _, err := store.adminUpdateSeat(ctx, seat.ID, adminSeatInput{ScreenID: "SCR001", Code: seat.Code, Active: true}); err != nil {
+		t.Fatal(err)
+	}
+	assertActive(true)
+	if err := store.adminDeleteSeat(ctx, seat.ID); err != nil {
+		t.Fatal(err)
+	}
+	assertActive(false)
+}
+
 func TestAdminSeatHistoryMigration(t *testing.T) {
 	_, db := newTestReservationStore(t)
 	if _, err := db.Exec(`DROP TABLE reservation_seat_history`); err != nil {
