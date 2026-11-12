@@ -1,4 +1,4 @@
-import { useEffect, type PropsWithChildren, type ReactNode } from 'react'
+import { useEffect, useRef, type PropsWithChildren, type ReactNode } from 'react'
 import '../admin.css'
 
 export type AdminNavKey = 'dashboard' | 'movies' | 'new' | 'schedules' | 'sales' | 'reservations'
@@ -21,6 +21,19 @@ type AdminLayoutProps = PropsWithChildren<{
 }>
 
 export function AdminLayout({ active, eyebrow, title, actions, children }: AdminLayoutProps) {
+  const navRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (active !== 'schedules') return
+    const alignCurrent = () => {
+      if (!window.matchMedia('(max-width: 1024px)').matches) return
+      const nav = navRef.current
+      const item = nav?.querySelector<HTMLElement>('[aria-current="page"]')
+      if (nav && item) nav.scrollLeft = item.offsetLeft - nav.offsetLeft - (nav.clientWidth - item.clientWidth) / 2
+    }
+    alignCurrent()
+    window.addEventListener('resize', alignCurrent)
+    return () => window.removeEventListener('resize', alignCurrent)
+  }, [active])
   useEffect(() => {
     document.title = `${title}｜HAL CINEMA 管理システム`
     document.body.classList.add('admin-page')
@@ -28,13 +41,13 @@ export function AdminLayout({ active, eyebrow, title, actions, children }: Admin
   }, [title])
 
   return (
-    <div className="admin">
+    <div className={`admin${active === 'schedules' ? ' admin--schedules' : ''}`}>
       <aside className="admin-sidebar">
         <a className="admin-logo" href="/admin">
           <span className="admin-logo__name">HAL CINEMA</span>
           <span className="admin-logo__sub">ADMIN CONSOLE</span>
         </a>
-        <nav className="admin-nav" aria-label="管理メニュー">
+        <nav ref={navRef} className="admin-nav" aria-label="管理メニュー">
           {NAV_ITEMS.map((item) => (
             <a
               key={item.key}
