@@ -43,14 +43,15 @@
 .reservation-map-summary small { margin-left: 4px; font-size: 11px; }
 .reservation-map-help { margin-top: 12px; color: var(--text2); font-size: 12px; line-height: 1.7; }
 .reservation-map-loading { display: grid; place-items: center; min-height: 350px; color: var(--text2); font-size: 13px; }
-.reservation-seatmap-scroll { width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; padding: 0 0 12px; }
-.reservation-seatmap { display: grid; width: max-content; gap: 6px; margin-inline: auto; }
+.reservation-seatmap-container { container-type: inline-size; width: 100%; min-width: 0; padding: 0 0 12px; }
+.reservation-seatmap { display: grid; width: 100%; gap: 6px; margin-inline: auto; }
 .reservation-screen { display: grid; place-items: center; width: 70%; height: 28px; margin: 20px auto 16px; border: 1px solid var(--border2); border-radius: 50% 50% 0 0 / 40% 40% 0 0; background: linear-gradient(90deg, transparent, rgba(74, 159, 212, .16), transparent); color: var(--accent2); font: 10px var(--mono); letter-spacing: .24em; }
-.reservation-seat-row { display: grid; grid-template-columns: 20px max-content 20px; gap: 6px; align-items: center; }
+.reservation-seat-row { display: grid; grid-template-columns: clamp(10px, 2.5cqw, 20px) minmax(0, 1fr) clamp(10px, 2.5cqw, 20px); gap: clamp(2px, .75cqw, 6px); align-items: center; }
 .reservation-seat-row.has-aisle-after { margin-bottom: 16px; }
-.reservation-seat-row-grid { display: grid; gap: 4px; }
+.reservation-seat-row-grid { display: grid; min-width: 0; gap: clamp(1px, .5cqw, 4px); }
 .reservation-row-label { color: var(--text2); font: 11px var(--mono); text-align: center; }
 .reservation-workspace .reservation-seat { display: grid; place-items: center; width: var(--reservation-seat-size); height: var(--reservation-seat-size); padding: 0; border: 1px solid #2d394b; border-radius: 6px 6px 3px 3px; background: #0c111b; color: #9ba7b8; font: 11px var(--mono); }
+.reservation-seatmap .reservation-seat { width: 100%; min-width: 0; height: auto; aspect-ratio: 1; font-size: clamp(6px, 1.4cqw, 11px); letter-spacing: -.04em; }
 .reservation-workspace .reservation-seat.is-reserved { border-color: #aa8558; background: #443323; color: #f8d3a3; }
 .reservation-workspace .reservation-seat.is-inactive { border-color: #59606d; background: repeating-linear-gradient(135deg, #262b35 0 4px, #1b2029 4px 8px); color: #aeb6c5; }
 .reservation-workspace .reservation-seat.is-selected { border-color: #9cd5ff; background: #286f9f; color: #fff; box-shadow: 0 0 0 1px #9cd5ff; }

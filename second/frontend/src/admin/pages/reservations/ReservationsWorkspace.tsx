@@ -294,14 +294,14 @@ export function ReservationsWorkspace() {
               <h3>予約の進行状況</h3>
               <p>現在：<span className={`reservation-status reservation-status--${selected.status}`}>{labels[selected.status]}</span></p>
               <p className="reservation-progress-description">{statusDescriptions[selected.status]}</p>
-              {(selected.status === 'pending' || selected.status === 'confirmed') && <>
+              {selected.status === 'pending' && <>
                 <label className="reservation-progress-action">
                   <input type="checkbox" checked={nextStatus !== selected.status} aria-describedby="reservation-progress-help"
-                    onChange={(event) => setNextStatus(event.target.checked ? selected.status === 'pending' ? 'confirmed' : 'used' : selected.status)} />
-                  <span>{selected.status === 'pending' ? '支払いを確認し、予約を確定する' : '入場済みとして記録する'}</span>
+                    onChange={(event) => setNextStatus(event.target.checked ? 'confirmed' : 'pending')} />
+                  <span>支払いを確認し、予約を確定する</span>
                 </label>
                 <p className="reservation-progress-help" id="reservation-progress-help">
-                  {selected.status === 'pending' ? '入金を確認できた場合に選択してください。' : 'お客様の入場を確認できた場合に選択してください。'}
+                  入金を確認できた場合に選択してください。
                   「変更を保存」で反映されます。チェックしなければ現在の状況を維持します。
                 </p>
               </>}

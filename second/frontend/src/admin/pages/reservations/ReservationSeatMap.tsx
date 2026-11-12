@@ -32,8 +32,10 @@ export function ReservationSeatMap({ seats, screenId, selectedCodes, canSelect, 
   }
 
   return <>
-    <div className="reservation-seatmap-scroll" role="region" aria-label="座席配置。狭い画面では左右にスクロールできます。" tabIndex={0}>
-      <div className="reservation-seatmap">
+    <div className="reservation-seatmap-container" role="region" aria-label="座席配置">
+      <div className="reservation-seatmap" style={{
+        maxWidth: `calc(${layout.columns} * var(--reservation-seat-size) + ${(layout.colBlocks.length - 1) * 20 + (layout.columns + layout.colBlocks.length - 2) * 4 + 52}px)`,
+      }}>
         <div className="reservation-screen">SCREEN</div>
         {Array.from({ length: layout.rows }, (_, rowIndex) => {
           const row = rowLabel(rowIndex)
@@ -41,7 +43,7 @@ export function ReservationSeatMap({ seats, screenId, selectedCodes, canSelect, 
           return <div className={`reservation-seat-row${rowAisles.has(rowIndex + 1) ? ' has-aisle-after' : ''}`} key={row}>
             <span className="reservation-row-label">{row}</span>
             <div className="reservation-seat-row-grid" style={{
-              gridTemplateColumns: layout.colBlocks.map((block) => `repeat(${block}, var(--reservation-seat-size))`).join(' 20px '),
+              gridTemplateColumns: layout.colBlocks.map((block) => `repeat(${block}, minmax(0, 1fr))`).join(' clamp(4px, 2.5cqw, 20px) '),
             }}>
               {layout.colBlocks.map((block, blockIndex) => <div key={blockIndex} style={{ display: 'contents' }}>
                 {blockIndex > 0 && <span aria-hidden="true" />}

@@ -541,7 +541,7 @@ func (s *reservationStore) adminUpdateReservation(ctx context.Context, no string
 	if newStatus == "" {
 		newStatus = oldStatus
 	}
-	if newStatus != oldStatus && !(oldStatus == "pending" && newStatus == "confirmed") && !(oldStatus == "confirmed" && newStatus == "used") {
+	if newStatus != oldStatus && !(oldStatus == "pending" && newStatus == "confirmed") {
 		return adminReservation{}, validationError("この予約状態には変更できません。")
 	}
 	if req.Seats != nil {

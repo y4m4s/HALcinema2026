@@ -28,6 +28,15 @@ func TestAdminReservationUpdateAndCancel(t *testing.T) {
 	if err != nil || len(item.Seats) != 1 || item.Seats[0] != free[0] {
 		t.Fatalf("detail: %+v, %v", item, err)
 	}
+	_, err = store.adminUpdateReservation(ctx, created.ReservationID, adminReservationUpdate{Customer: req.Customer, Status: "used"})
+	var validation validationError
+	if !errors.As(err, &validation) {
+		t.Fatalf("marking attendance must be rejected: %v", err)
+	}
+	item, err = store.adminReservation(ctx, created.ReservationID)
+	if err != nil || item.Status != "confirmed" {
+		t.Fatalf("rejected attendance update changed reservation: %+v, %v", item, err)
+	}
 	occupied, err := store.adminScheduleSeats(ctx, item.ScheduleID)
 	if err != nil {
 		t.Fatal(err)
