@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { daysBetween, formatDotDate } from '../../format'
 import type { SalesBasis, SalesQuery } from '../../salesTypes'
 import type { AdminMovie } from '../../types'
 import { MoviePickerDialog } from './MoviePickerDialog'
@@ -14,16 +13,15 @@ type SalesFilterBarProps = {
   onChange: (patch: Partial<SalesQuery>) => void
 }
 
-const BASIS_OPTIONS: { value: SalesBasis; label: string; hint: string }[] = [
-  { value: 'purchase', label: '購入日', hint: '支払いが完了した日で集計します' },
-  { value: 'screening', label: '上映日', hint: '上映する日で集計します（興行実績の確認用）' },
+const BASIS_OPTIONS: { value: SalesBasis; label: string }[] = [
+  { value: 'purchase', label: '購入日' },
+  { value: 'screening', label: '上映日' },
 ]
 
 export function SalesFilterBar({ query, movies, moviesFailed, scheduleLabel, onChange }: SalesFilterBarProps) {
   const [pickerOpen, setPickerOpen] = useState(false)
   const preset = activePreset(query)
   const movieTitle = movies?.find((movie) => movie.id === query.movieId)?.title ?? query.movieId
-  const basisHint = BASIS_OPTIONS.find((option) => option.value === query.basis)?.hint
 
   return (
     <section className="admin-card admin-sales-filters" aria-label="集計条件">
@@ -69,7 +67,6 @@ export function SalesFilterBar({ query, movies, moviesFailed, scheduleLabel, onC
               </button>
             ))}
           </div>
-          <p className="admin-sales-field__hint">{basisHint}</p>
         </div>
 
         <div className="admin-sales-field">
@@ -141,12 +138,6 @@ export function SalesFilterBar({ query, movies, moviesFailed, scheduleLabel, onC
         </div>
       )}
 
-      <p className="admin-sales-note admin-sales-filters__summary">
-        {formatDotDate(query.from)}〜{formatDotDate(query.to)}（{daysBetween(query.from, query.to)}日間）／
-        {query.basis === 'purchase' ? '購入日' : '上映日'}基準
-        <br />
-        売上はクレジットカード・QR決済の支払い済み金額です。コンビニ払いは入金確定の機能がないため含みません。
-      </p>
     </section>
   )
 }

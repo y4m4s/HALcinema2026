@@ -8,6 +8,7 @@ import { STATUS_OPTIONS } from '../constants'
 import { formatDotDate, formatRelativeTime } from '../format'
 import type { AdminMovie } from '../types'
 import './DashboardPage.css'
+import { TodayOperations } from './TodayOperations'
 
 type LoadState = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; movies: AdminMovie[] }
 
@@ -56,6 +57,8 @@ export function DashboardPage() {
         </>
       }
     >
+      <TodayOperations />
+      <SalesTodayCard />
       {state.kind === 'error' ? (
         <div className="admin-card admin-state" role="alert">
           <p>映画情報を読み込めませんでした。</p>
@@ -85,7 +88,7 @@ export function DashboardPage() {
             ))}
           </section>
 
-          <SalesTodayCard />
+
 
           <section className="admin-card admin-recent" aria-labelledby="admin-recent-title">
             <div className="admin-recent__header">

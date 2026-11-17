@@ -274,9 +274,6 @@ function ScheduleTable({ rows, onDrill }: { rows: SalesScheduleRow[]; onDrill: (
           </tbody>
         </table>
       </div>
-      <p className="admin-sales-note admin-sales-note--table">
-        座席販売率は上映回全体の値です（確定済みの予約で埋まっている席数 ÷ 有効な座席数）。
-      </p>
     </>
   )
 }
@@ -319,7 +316,7 @@ function TicketTypeTable({ rows }: { rows: SalesTicketTypeRow[] }) {
         </table>
       </div>
       <p className="admin-sales-note admin-sales-note--table">
-        券種小計は販売時の料金×枚数です。3D追加料金とクーポン割引は含まないため、売上の合計とは一致しません（「割引・追加料金」タブを参照）。
+        追加料金・クーポン割引は含みません。
       </p>
     </>
   )
@@ -362,7 +359,6 @@ function PaymentMethodTable({ rows }: { rows: SalesPaymentMethodRow[] }) {
           </tfoot>
         </table>
       </div>
-      <p className="admin-sales-note admin-sales-note--table">コンビニ払いは入金確定の機能がないため、売上に含まれません。</p>
     </>
   )
 }
@@ -407,7 +403,7 @@ function DiscountTable({ rows }: { rows: SalesDiscountRow[] }) {
         </table>
       </div>
       <p className="admin-sales-note admin-sales-note--table">
-        クーポン割引は売上から差し引いた額、3D追加料金は上乗せした額、サービスデーは13日の上映回にサービスデー料金で販売した額です。
+        サービスデーの金額は、割引額ではなく販売額です。
       </p>
     </>
   )

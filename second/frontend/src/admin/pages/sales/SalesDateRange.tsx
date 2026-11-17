@@ -46,10 +46,8 @@ export function SalesDateRange({ from, to, onApply }: {
           </div>
         </div>
       })}
-      <div className="admin-date-range__actions">
-        <span id={`${uid}-hint`} className="admin-sales-field__hint">数字8桁でも入力できます</span>
-        <button type="button" className="admin-btn admin-btn--secondary admin-btn--sm" disabled={!changed} onClick={apply}>適用</button>
-      </div>
+      <span id={`${uid}-hint`} className="admin-visually-hidden">YYYY/MM/DD または数字8桁で入力</span>
+      <button type="button" className="admin-btn admin-btn--secondary admin-btn--sm admin-date-range__apply" disabled={!changed} onClick={apply}>適用</button>
       {touched && error && <p id={`${uid}-error`} className="admin-field__error admin-date-range__error" role="alert">{error}</p>}
       {calendar && <ScheduleWeekPicker startDate={parseDateInput(draft[calendar]) ?? todayJst()} selectionMode="day"
         dateLabel={calendar === 'from' ? '開始日' : '終了日'} onClose={() => setCalendar(null)}

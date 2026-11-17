@@ -1,9 +1,11 @@
 import { useState } from 'react'
-import { formatCount, formatPeriod, formatYen } from '../../format'
+import { formatCount, formatDotDate, formatPeriod, formatYen } from '../../format'
 import type { SalesInterval, SalesTrends } from '../../salesTypes'
 import type { SalesResource } from './useSalesQuery'
 
 type SalesTrendChartProps = {
+  from: string
+  to: string
   state: SalesResource<SalesTrends>
   interval: SalesInterval
   exportUrl: string
@@ -17,7 +19,7 @@ const INTERVALS: { value: SalesInterval; label: string }[] = [
 ]
 
 // 売上の推移。グラフ（CSSの棒）と表を切り替えられる。追加のライブラリは使わない。
-export function SalesTrendChart({ state, interval, exportUrl, onIntervalChange, onRetry }: SalesTrendChartProps) {
+export function SalesTrendChart({ from, to, state, interval, exportUrl, onIntervalChange, onRetry }: SalesTrendChartProps) {
   const [view, setView] = useState<'chart' | 'table'>('chart')
   const points = state.kind === 'ready' ? state.data.points : []
   const total = points.reduce((sum, point) => sum + point.sales, 0)
@@ -29,9 +31,10 @@ export function SalesTrendChart({ state, interval, exportUrl, onIntervalChange, 
   return (
     <section className="admin-card admin-sales-panel" aria-labelledby="admin-sales-trend-title">
       <div className="admin-sales-panel__header">
-        <h2 id="admin-sales-trend-title" className="admin-sales-panel__title">
-          売上の推移
-        </h2>
+        <div className="admin-sales-panel__heading">
+          <h2 id="admin-sales-trend-title" className="admin-sales-panel__title">売上の推移</h2>
+          <span className="admin-sales-panel__period">期間：{formatDotDate(from)}〜{formatDotDate(to)}</span>
+        </div>
         <div className="admin-sales-panel__tools">
           <div className="admin-filter" role="group" aria-label="集計単位">
             {INTERVALS.map((item) => (

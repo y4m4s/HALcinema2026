@@ -144,6 +144,18 @@ body.admin-page::after {
   padding: 40px 48px;
 }
 
+.admin-main > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-page-header__title, .admin-page-header__actions {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
 .admin-page-header {
   display: flex;
   flex-wrap: wrap;

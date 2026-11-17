@@ -12,7 +12,7 @@
 /* 期間（広め）・集計基準・映画の3列 */
 .admin-sales-filters__grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(360px, 1.8fr) minmax(0, 1fr) minmax(0, 1fr);
   gap: 20px 28px;
   align-items: start;
 }
@@ -37,12 +37,6 @@
   gap: 10px;
 }
 
-.admin-sales-field__hint {
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--text2);
-}
-
 /* ボタン群を列の幅いっぱいに均等に広げる */
 .admin-filter--fill {
   width: 100%;
@@ -53,15 +47,10 @@
   justify-content: center;
 }
 
-.admin-sales-filters__summary {
-  padding-top: 14px;
-  border-top: 1px solid var(--border);
-}
-
 .admin-date-range {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
   gap: 8px;
   margin: 0;
   padding: 0;
@@ -69,7 +58,6 @@
 }
 
 .admin-date-range__field {
-  flex: 1 1 140px;
   min-width: 0;
 }
 
@@ -111,24 +99,32 @@
   background: var(--admin-active);
 }
 
-.admin-date-range__actions {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+.admin-date-range__apply {
+  min-height: 38px;
+  white-space: nowrap;
 }
 
 .admin-date-range__input[aria-invalid='true'] {
   border-color: var(--admin-danger);
 }
 
-.admin-date-range__sep {
-  color: var(--text2);
+.admin-date-range__error {
+  grid-column: 1 / -1;
 }
 
-.admin-date-range__error {
-  width: 100%;
+@media (max-width: 480px) {
+  .admin-date-range {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .admin-date-range__field {
+    grid-column: 1;
+  }
+
+  .admin-date-range__apply {
+    grid-column: 2;
+    grid-row: 2;
+  }
 }
 
 .admin-sales-chips {
@@ -182,10 +178,6 @@
   color: var(--text2);
 }
 
-.admin-sales-note--sub {
-  margin-top: 10px;
-}
-
 .admin-sales-note--table {
   padding: 12px 24px 18px;
   border-top: 1px solid var(--border);
@@ -193,6 +185,12 @@
 
 .admin-sales-panel {
   overflow: hidden;
+  contain: inline-size;
+}
+
+.admin-sales-table-scroll, .admin-tabs {
+  max-width: 100%;
+  contain: layout paint;
 }
 
 .admin-sales-panel__header {
@@ -209,6 +207,20 @@
   font-size: 16px;
   font-weight: 500;
   color: #fff;
+}
+
+.admin-sales-panel__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 16px;
+  min-width: 0;
+}
+
+.admin-sales-panel__period {
+  color: var(--text2);
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 .admin-sales-panel__tools {
@@ -239,6 +251,7 @@
 
 .admin-sales-chart__plot {
   min-width: 0;
+  overflow-x: auto;
 }
 
 .admin-sales-chart__bars {
@@ -610,7 +623,7 @@
   padding-bottom: 8px;
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1200px) {
   /* 期間を1行目に広く取り、集計基準と映画を2行目に並べる */
   .admin-sales-filters__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

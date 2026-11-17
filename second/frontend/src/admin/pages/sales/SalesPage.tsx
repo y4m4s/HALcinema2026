@@ -64,6 +64,8 @@ export function SalesPage() {
       <SalesSummaryCards state={summary.state} onRetry={summary.retry} onSelectPeriod={update} />
 
       <SalesTrendChart
+        from={query.from}
+        to={query.to}
         state={trends.state}
         interval={query.interval}
         exportUrl={salesExportUrl(query, 'trends')}
