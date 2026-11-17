@@ -400,6 +400,27 @@ SELECT
 FROM ranked
 WHERE rn <= reserve_count;
 
+-- 支払いシード (payments)
+-- 売上管理（/admin/sales）の表示確認用。上の予約はすべて確定済みなので、
+-- 予約時に支払い済みとなるクレジットカード・QR決済の「paid」として登録する。
+-- （コンビニ払いは入金確定処理がなく売上にならないため含めない）
+-- 支払日時は上映の1〜7日前に散らし、日本時間の日付をまたぐよう時刻もずらす。保存形式はアプリと同じUTC。
+INSERT INTO payments
+    (reservation_id, payment_method_id, amount, status, paid_at, payment_due_at, created_at, updated_at)
+SELECT
+    r.id,
+    CASE r.id % 3 WHEN 0 THEN 'PT002' ELSE 'PT001' END,
+    rd.subtotal,
+    'paid',
+    strftime('%Y-%m-%dT%H:%M:%SZ', sch.start_at, '-' || (r.id % 7 + 1) || ' days', '-' || (r.id % 11) || ' hours'),
+    NULL,
+    strftime('%Y-%m-%dT%H:%M:%SZ', sch.start_at, '-' || (r.id % 7 + 1) || ' days', '-' || (r.id % 11) || ' hours'),
+    strftime('%Y-%m-%dT%H:%M:%SZ', sch.start_at, '-' || (r.id % 7 + 1) || ' days', '-' || (r.id % 11) || ' hours')
+FROM _schedule_fill AS f
+JOIN reservations AS r ON r.id = f.schedule_id
+JOIN reservation_details AS rd ON rd.reservation_id = r.id
+JOIN schedules AS sch ON sch.id = r.schedule_id;
+
 DROP TABLE _schedule_fill;
 DROP TABLE _schedule_dates;
 DROP TABLE _schedule_templates;
