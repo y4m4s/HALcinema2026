@@ -7,6 +7,7 @@ import { SalesTodayCard } from './sales/SalesTodayCard'
 import { STATUS_OPTIONS } from '../constants'
 import { formatDotDate, formatRelativeTime } from '../format'
 import type { AdminMovie } from '../types'
+import './DashboardPage.css'
 
 type LoadState = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; movies: AdminMovie[] }
 

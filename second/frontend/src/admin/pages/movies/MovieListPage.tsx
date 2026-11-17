@@ -8,6 +8,7 @@ import { formatDotDate } from '../../format'
 import { takeFlashMessage } from '../../navigation'
 import type { AdminMovie, MovieStatus } from '../../types'
 import { useMovieDeletion } from '../../useMovieDeletion'
+import './movies.css'
 
 type LoadState = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; movies: AdminMovie[] }
 type Filter = 'all' | MovieStatus

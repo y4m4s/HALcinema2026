@@ -8,6 +8,7 @@ import { navigate } from '../../navigation'
 import type { AdminMovie, MovieFieldErrors, MovieInput, MovieStatus } from '../../types'
 import { useMovieDeletion } from '../../useMovieDeletion'
 import { validateMovieInput } from '../../validation'
+import './movies.css'
 
 type FormValues = {
   title: string

@@ -11,6 +11,7 @@ import { SalesFilterBar } from './SalesFilterBar'
 import { SalesSummaryCards } from './SalesSummaryCards'
 import { SalesTrendChart } from './SalesTrendChart'
 import { SALES_TABS, useSalesQuery, useSalesResource } from './useSalesQuery'
+import './sales.css'
 
 const loadSummary = (filter: SalesFilterQuery, signal: AbortSignal) => getSalesSummary(filter, signal)
 const loadTrends = (filter: SalesFilterQuery & { interval: SalesInterval }, signal: AbortSignal) => getSalesTrends(filter, signal)
@@ -60,7 +61,7 @@ export function SalesPage() {
         onChange={update}
       />
 
-      <SalesSummaryCards state={summary.state} onRetry={summary.retry} />
+      <SalesSummaryCards state={summary.state} onRetry={summary.retry} onSelectPeriod={update} />
 
       <SalesTrendChart
         state={trends.state}

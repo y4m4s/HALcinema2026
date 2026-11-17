@@ -23,22 +23,28 @@ func main() {
 	dbPath := flag.String("db", "../halcinema_members.sqlite3", "path to the SQLite database file to create")
 	schemaPath := flag.String("schema", "../db/schema.sql", "path to schema.sql")
 	seedPath := flag.String("seed", "../db/seed.sql", "path to seed.sql")
+	salesSeedPath := flag.String("sales-seed", "../db/seed-sales-2026.sql", "path to the November/December sales seed")
+	salesOnly := flag.Bool("sales-only", false, "add sales sample data to an existing database without resetting it")
 	flag.Parse()
 
-	if err := run(*dbPath, *schemaPath, *seedPath); err != nil {
+	sqlPaths := []string{*schemaPath, *seedPath, *salesSeedPath}
+	if *salesOnly {
+		sqlPaths = []string{*salesSeedPath}
+	}
+	if err := run(*dbPath, sqlPaths...); err != nil {
 		fmt.Fprintf(os.Stderr, "dbinit: %v\n", err)
 		os.Exit(1)
 	}
 }
 
-func run(dbPath, schemaPath, seedPath string) error {
+func run(dbPath string, sqlPaths ...string) error {
 	db, err := sql.Open("sqlite", dbPath)
 	if err != nil {
 		return fmt.Errorf("open database %q: %w", dbPath, err)
 	}
 	defer db.Close()
 
-	for _, sqlPath := range []string{schemaPath, seedPath} {
+	for _, sqlPath := range sqlPaths {
 		if err := applySQLFile(db, sqlPath); err != nil {
 			return err
 		}

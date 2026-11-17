@@ -3,6 +3,7 @@ import { formatCount, formatYen, todayJst } from '../../format'
 import { getSalesSummary } from '../../salesApi'
 import type { SalesFilterQuery } from '../../salesTypes'
 import { useSalesResource } from './useSalesQuery'
+import './SalesTodayCard.css'
 
 const loadSummary = (filter: SalesFilterQuery, signal: AbortSignal) => getSalesSummary(filter, signal)
 

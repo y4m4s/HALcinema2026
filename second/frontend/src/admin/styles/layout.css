@@ -1,0 +1,256 @@
+/* 管理画面専用。色・書体は public/css/style.css のトークンを使う。 */
+body.admin-page {
+  font-weight: 400;
+}
+
+body.admin-page::before,
+body.admin-page::after {
+  display: none;
+}
+
+.admin {
+  --admin-green: #3aad72;
+  --admin-danger: #ff6b5b;
+  --admin-placeholder: #5f7090;
+  --admin-active: rgba(45, 106, 160, 0.35);
+
+  display: flex;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+}
+
+.admin :focus-visible {
+  outline: 2px solid var(--accent2);
+  outline-offset: 2px;
+}
+
+.admin-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- サイドバー ---------- */
+.admin-sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  flex-shrink: 0;
+  width: 240px;
+  height: 100vh;
+  padding: 32px 20px;
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+}
+
+.admin-logo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 8px;
+}
+
+.admin-logo__name {
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  color: #fff;
+}
+
+.admin-logo__sub {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--accent2);
+}
+
+.admin-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-nav__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  color: var(--text2);
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.admin-nav__item--sub {
+  padding-left: 28px;
+  font-size: 13px;
+}
+
+.admin-nav__item:hover {
+  color: #fff;
+  background: rgba(45, 106, 160, 0.18);
+}
+
+.admin-nav__item[aria-current='page'] {
+  background: var(--admin-active);
+  color: #fff;
+  font-weight: 500;
+}
+
+.admin-nav__bar {
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+}
+
+.admin-nav__item[aria-current='page'] .admin-nav__bar {
+  background: var(--accent2);
+}
+
+.admin-user {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: auto;
+  padding-left: 12px;
+  font-size: 12px;
+}
+
+.admin-user__name {
+  color: var(--text2);
+}
+
+.admin-user__logout {
+  align-self: flex-start;
+  font-weight: 500;
+  color: var(--accent2);
+}
+
+/* ---------- メイン ---------- */
+.admin-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+  padding: 40px 48px;
+}
+
+.admin-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.admin-page-header__title {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-eyebrow {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 1.65px;
+  color: var(--accent2);
+}
+
+.admin-heading {
+  font-family: var(--serif);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: normal;
+  color: #fff;
+}
+
+.admin-page-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.admin-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+/* ---------- レスポンシブ ---------- */
+@media (max-width: 1024px) {
+  .admin-main {
+    padding: 32px 24px;
+  }
+}
+
+@media (max-width: 768px) {
+  .admin {
+    flex-direction: column;
+  }
+
+  .admin-sidebar {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+    width: 100%;
+    height: auto;
+    padding: 16px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .admin-logo {
+    padding-left: 0;
+  }
+
+  .admin-user {
+    margin: 0 0 0 auto;
+    padding-left: 0;
+    text-align: right;
+  }
+
+  .admin-user__logout {
+    align-self: flex-end;
+  }
+
+  .admin-nav {
+    order: 3;
+    flex-direction: row;
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .admin-nav__item {
+    flex-shrink: 0;
+    padding: 8px 12px;
+  }
+
+  .admin-nav__item--sub {
+    font-size: 14px;
+  }
+
+  .admin-nav__bar {
+    display: none;
+  }
+
+  .admin-main {
+    gap: 20px;
+    padding: 24px 16px 40px;
+  }
+
+  .admin-heading {
+    font-size: 24px;
+  }
+
+}

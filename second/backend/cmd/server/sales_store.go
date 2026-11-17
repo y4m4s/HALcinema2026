@@ -216,13 +216,17 @@ func parseSalesBreakdownBy(value string) (string, error) {
 // 1つの予約に支払い行や明細行が複数あっても金額が重複しないよう、
 // 支払いと明細はそれぞれ予約単位にまとめてから結合する。
 func (f salesFilter) salesCTE() (string, []any) {
+	return f.salesCTEWithDateRange(true)
+}
+
+// 期間外の売上を案内する場合も、支払い・映画・上映回の条件は通常の集計と共通にする。
+func (f salesFilter) salesCTEWithDateRange(restrictDates bool) (string, []any) {
 	// 集計日の列は固定の候補から選ぶ（利用者の入力をSQLに埋め込まない）。
 	column := "pa.paid_at"
 	if f.Basis == salesBasisScreening {
 		column = "sch.start_at"
 	}
-	from, to := f.rangeUTC()
-	args := []any{from, to}
+	var args []any
 
 	var b strings.Builder
 	b.WriteString(`WITH paid AS (
@@ -249,8 +253,14 @@ func (f salesFilter) salesCTE() (string, []any) {
 	      FROM paid AS pa
 	      JOIN reservations AS r ON r.id = pa.reservation_id
 	      JOIN schedules AS sch ON sch.id = r.schedule_id
-	     WHERE julianday(` + column + `) >= julianday(?)
+	     WHERE julianday(` + column + `) IS NOT NULL`)
+	if restrictDates {
+		from, to := f.rangeUTC()
+		b.WriteString(`
+	       AND julianday(` + column + `) >= julianday(?)
 	       AND julianday(` + column + `) < julianday(?)`)
+		args = append(args, from, to)
+	}
 	if f.MovieID != "" {
 		b.WriteString(`
 	       AND sch.movie_id = ?`)
@@ -303,10 +313,30 @@ type salesTotals struct {
 
 type salesSummaryResponse struct {
 	salesMeta
-	Current      salesTotals `json:"current"`
-	Previous     salesTotals `json:"previous"`
-	PreviousFrom string      `json:"previousFrom"`
-	PreviousTo   string      `json:"previousTo"`
+	Current         salesTotals           `json:"current"`
+	Previous        salesTotals           `json:"previous"`
+	PreviousFrom    string                `json:"previousFrom"`
+	PreviousTo      string                `json:"previousTo"`
+	AvailablePeriod *salesAvailablePeriod `json:"availablePeriod"`
+}
+
+type salesAvailablePeriod struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+func (s *salesStore) availablePeriod(ctx context.Context, f salesFilter) (*salesAvailablePeriod, error) {
+	cte, args := f.salesCTEWithDateRange(false)
+	var from, to sql.NullString
+	err := s.db.QueryRowContext(ctx, cte+`
+	    SELECT MIN(date(basis_at, '+9 hours')), MAX(date(basis_at, '+9 hours')) FROM sales`, args...).Scan(&from, &to)
+	if err != nil {
+		return nil, err
+	}
+	if !from.Valid || !to.Valid {
+		return nil, nil
+	}
+	return &salesAvailablePeriod{From: from.String, To: to.String}, nil
 }
 
 func (s *salesStore) totals(ctx context.Context, f salesFilter) (salesTotals, error) {
@@ -341,12 +371,17 @@ func (s *salesStore) Summary(ctx context.Context, f salesFilter) (salesSummaryRe
 	if err != nil {
 		return salesSummaryResponse{}, err
 	}
+	available, err := s.availablePeriod(ctx, f)
+	if err != nil {
+		return salesSummaryResponse{}, err
+	}
 	return salesSummaryResponse{
-		salesMeta:    newSalesMeta(f),
-		Current:      current,
-		Previous:     previous,
-		PreviousFrom: formatSalesDate(prevFilter.From),
-		PreviousTo:   formatSalesDate(prevFilter.To),
+		salesMeta:       newSalesMeta(f),
+		Current:         current,
+		Previous:        previous,
+		PreviousFrom:    formatSalesDate(prevFilter.From),
+		PreviousTo:      formatSalesDate(prevFilter.To),
+		AvailablePeriod: available,
 	}, nil
 }
 

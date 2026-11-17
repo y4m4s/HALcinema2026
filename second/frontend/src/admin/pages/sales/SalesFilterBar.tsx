@@ -3,7 +3,8 @@ import { daysBetween, formatDotDate } from '../../format'
 import type { SalesBasis, SalesQuery } from '../../salesTypes'
 import type { AdminMovie } from '../../types'
 import { MoviePickerDialog } from './MoviePickerDialog'
-import { SALES_PRESETS, activePreset, isValidRange, presetRange } from './useSalesQuery'
+import { SalesDateRange } from './SalesDateRange'
+import { SALES_PRESETS, activePreset, presetRange } from './useSalesQuery'
 
 type SalesFilterBarProps = {
   query: SalesQuery
@@ -47,7 +48,7 @@ export function SalesFilterBar({ query, movies, moviesFailed, scheduleLabel, onC
               ))}
             </div>
             {/* 期間が外から変わったら入力中の下書きを捨てる */}
-            <DateRange key={`${query.from}_${query.to}`} from={query.from} to={query.to} onApply={onChange} />
+            <SalesDateRange key={`${query.from}_${query.to}`} from={query.from} to={query.to} onApply={onChange} />
           </div>
         </div>
 
@@ -142,70 +143,10 @@ export function SalesFilterBar({ query, movies, moviesFailed, scheduleLabel, onC
 
       <p className="admin-sales-note admin-sales-filters__summary">
         {formatDotDate(query.from)}〜{formatDotDate(query.to)}（{daysBetween(query.from, query.to)}日間）／
-        {query.basis === 'purchase' ? '購入日' : '上映日'}基準／日本時間で集計
+        {query.basis === 'purchase' ? '購入日' : '上映日'}基準
         <br />
         売上はクレジットカード・QR決済の支払い済み金額です。コンビニ払いは入金確定の機能がないため含みません。
       </p>
     </section>
-  )
-}
-
-type DateRangeProps = {
-  from: string
-  to: string
-  onApply: (range: { from: string; to: string }) => void
-}
-
-// 開始日・終了日の入力。両方そろって正しい期間になったときだけ反映する。
-function DateRange({ from, to, onApply }: DateRangeProps) {
-  const [draft, setDraft] = useState({ from, to })
-  const error =
-    draft.from && draft.to && draft.from > draft.to
-      ? '終了日は開始日以降の日付にしてください'
-      : draft.from && draft.to && !isValidRange(draft.from, draft.to)
-        ? '期間は366日以内で指定してください'
-        : ''
-
-  const change = (next: { from: string; to: string }) => {
-    setDraft(next)
-    if (isValidRange(next.from, next.to) && (next.from !== from || next.to !== to)) onApply(next)
-  }
-
-  return (
-    <fieldset className="admin-date-range">
-      <legend className="admin-visually-hidden">期間を指定</legend>
-      <label className="admin-date-range__field">
-        <span className="admin-visually-hidden">開始日</span>
-        <input
-          type="date"
-          className="admin-input admin-date-range__input"
-          value={draft.from}
-          max={draft.to || undefined}
-          aria-invalid={Boolean(error)}
-          aria-describedby={error ? 'admin-sales-range-error' : undefined}
-          onChange={(event) => change({ ...draft, from: event.target.value })}
-        />
-      </label>
-      <span className="admin-date-range__sep" aria-hidden="true">
-        〜
-      </span>
-      <label className="admin-date-range__field">
-        <span className="admin-visually-hidden">終了日</span>
-        <input
-          type="date"
-          className="admin-input admin-date-range__input"
-          value={draft.to}
-          min={draft.from || undefined}
-          aria-invalid={Boolean(error)}
-          aria-describedby={error ? 'admin-sales-range-error' : undefined}
-          onChange={(event) => change({ ...draft, to: event.target.value })}
-        />
-      </label>
-      {error && (
-        <p id="admin-sales-range-error" className="admin-field__error admin-date-range__error" role="alert">
-          {error}
-        </p>
-      )}
-    </fieldset>
   )
 }

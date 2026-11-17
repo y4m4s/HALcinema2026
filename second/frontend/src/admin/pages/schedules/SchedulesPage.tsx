@@ -7,6 +7,7 @@ import { ScheduleWeekPicker } from '../../components/ScheduleWeekPicker'
 import { Poster } from '../../components/Poster'
 import { takeFlashMessage } from '../../navigation'
 import { getScheduleOptions, jstParts, listSchedules, todayJST, rangeLabel, weekFromDate, type Schedule, type ScheduleOptions } from '../../schedules'
+import './schedules.css'
 
 export function SchedulesPage() {
   const [date, setDate] = useState(() => {
@@ -59,7 +60,7 @@ export function SchedulesPage() {
     {error && <div className="admin-alert admin-alert--error" role="alert">{error} <button className="admin-btn admin-btn--secondary admin-btn--sm" onClick={() => { setError(''); setLoading(true); setReload((v) => v + 1) }}>再読み込み</button></div>}
     <section className="admin-card schedule-filters schedule-filters--simple" aria-label="上映回の絞り込み">
       <label className="admin-field schedule-title-search"><span className="admin-field__label">映画タイトル</span><input className="admin-input" type="search" placeholder="映画タイトルで検索" value={query} onChange={(e) => change(setQuery, e.target.value)} /></label>
-      <div className="admin-field"><span className="admin-field__label" id="schedule-week-label">表示する週（日本時間）</span>
+      <div className="admin-field"><span className="admin-field__label" id="schedule-week-label">表示する週</span>
         <button type="button" className="schedule-range-trigger" aria-labelledby="schedule-week-label schedule-week-value" aria-haspopup="dialog" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(true)}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" stroke="currentColor" strokeWidth="1.5"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>
           <span id="schedule-week-value">{rangeLabel(weekStart)}</span><span className="schedule-range-trigger__badge">7日間</span>

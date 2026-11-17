@@ -5,6 +5,7 @@ import type { SalesResource } from './useSalesQuery'
 type SalesSummaryCardsProps = {
   state: SalesResource<SalesSummary>
   onRetry: () => void
+  onSelectPeriod: (range: { from: string; to: string }) => void
 }
 
 const CARDS: { key: keyof SalesTotals; label: string; en: string; money: boolean; unit?: string }[] = [
@@ -29,7 +30,7 @@ function Delta({ current, previous }: { current: number; previous: number }) {
   )
 }
 
-export function SalesSummaryCards({ state, onRetry }: SalesSummaryCardsProps) {
+export function SalesSummaryCards({ state, onRetry, onSelectPeriod }: SalesSummaryCardsProps) {
   if (state.kind === 'error') {
     return (
       <div className="admin-card admin-state" role="alert">
@@ -42,6 +43,7 @@ export function SalesSummaryCards({ state, onRetry }: SalesSummaryCardsProps) {
   }
 
   const summary = state.kind === 'ready' ? state.data : null
+  const availablePeriod = summary?.availablePeriod
   return (
     <section aria-label="売上の集計" aria-busy={state.kind === 'loading'}>
       <div className="admin-stats">
@@ -73,6 +75,31 @@ export function SalesSummaryCards({ state, onRetry }: SalesSummaryCardsProps) {
         <p className="admin-sales-note admin-sales-note--sub">
           前期間：{formatDotDate(summary.previousFrom)}〜{formatDotDate(summary.previousTo)}（同じ日数の直前の期間）
         </p>
+      )}
+      {summary && summary.current.reservations === 0 && (
+        <div className="admin-card admin-state" role="status">
+          <p>この期間に支払い済みの売上はありません。</p>
+          {availablePeriod ? (
+            <>
+              <p>
+                売上がある期間：{formatDotDate(availablePeriod.from)}〜{formatDotDate(availablePeriod.to)}
+                （{summary.basis === 'purchase' ? '購入日' : '上映日'}基準）
+              </p>
+              <button
+                type="button"
+                className="admin-btn admin-btn--secondary"
+                onClick={() => {
+                  const to = availablePeriod.to
+                  onSelectPeriod({ from: `${to.slice(0, 7)}-01`, to })
+                }}
+              >
+                最新の売上月を表示
+              </button>
+            </>
+          ) : (
+            <p>集計対象の支払い済みデータはまだありません。</p>
+          )}
+        </div>
       )}
     </section>
   )
