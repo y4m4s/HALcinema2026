@@ -1,3 +1,15 @@
+/* 一覧は各行のリンクから詳細・編集画面を開く。 */
+.movie-list-row { position: relative; cursor: pointer; }
+.movie-list-row td { transition: background-color .15s ease; }
+.movie-list-row__link { color: inherit; text-decoration: none; }
+.movie-list-row__link::after { content: ''; position: absolute; inset: 0; z-index: 1; }
+.movie-list-row__link:focus-visible { outline: none; }
+.movie-list-row__link:focus-visible::after { outline: 2px solid var(--accent2); outline-offset: -2px; border-radius: 4px; }
+.movie-list-row:focus-within td { background: rgba(91, 166, 225, .06); }
+@media (hover: hover) { .movie-list-row:hover td { background: rgba(91, 166, 225, .06); } }
+@media (max-width: 768px) { .admin-table .movie-list-row td.admin-table__poster { grid-row: 1 / span 4; } }
+@media (prefers-reduced-motion: reduce) { .movie-list-row td { transition: none; } }
+
 /* ---------- フォーム ---------- */
 .admin-form {
   display: flex;

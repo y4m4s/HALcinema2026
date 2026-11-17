@@ -69,7 +69,7 @@ export function SchedulesPage() {
     </section>
     <div className="schedule-view-controls">
       <div className="schedule-controls-heading">
-        <div className="schedule-date-heading"><span>上映日</span><small>日付タブで1日ずつ切り替え</small></div>
+        <div className="schedule-date-heading"><span>上映日</span></div>
         <div className="schedule-view-switch" role="group" aria-label="表示形式">
           <span className="schedule-view-label">表示</span>
           <div className="schedule-view-segments">
@@ -93,6 +93,7 @@ export function SchedulesPage() {
     </div>
     {view === 'timeline' && date && !loading && !error && options && <ScheduleTimeline date={date} items={items} screens={options.screens} />}
     <div className="admin-card admin-table-wrap" aria-busy={loading} hidden={view === 'timeline' && Boolean(date) && !loading && !error}>
+      {view === 'table' && !error && <div className="timeline-heading schedule-table-heading"><h2>上映スケジュール</h2><span role="status">{date.replaceAll('-', '/')} · {loading ? '読み込み中…' : `全${items.length}件`}</span></div>}
       {loading ? <p className="admin-state" role="status">読み込み中…</p> : !error && items.length === 0 ? <p className="admin-state">条件に一致する上映回はありません。</p> : !error && <table className="admin-table schedule-table">
         <caption className="admin-visually-hidden">{date || '全日'}の上映スケジュール</caption>
         <thead><tr><th scope="col">映画タイトル</th><th scope="col">上映日</th><th scope="col">開始</th><th scope="col">終了予定</th><th scope="col">スクリーン</th><th scope="col">公開状態</th></tr></thead>
@@ -106,7 +107,6 @@ export function SchedulesPage() {
         })}</tbody>
       </table>}
     </div>
-    {!loading && !error && <p className="admin-field__hint" role="status">全{items.length}件</p>}
     {calendarOpen && <ScheduleWeekPicker startDate={weekStart} onClose={() => setCalendarOpen(false)} onApply={(start) => { setWeekStart(start); change(setDate, start); setCalendarOpen(false) }} />}
   </AdminLayout>
 }

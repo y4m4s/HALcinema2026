@@ -76,15 +76,15 @@
 .schedule-view-segments button:hover { color: #fff; }
 .schedule-view-segments button[aria-pressed='true'] { background: #d1dce8; color: #142437; box-shadow: 0 1px 4px rgba(0, 0, 0, .2); font-weight: 600; }
 
-.timeline{padding:24px;min-width:0}.timeline-heading{display:flex;justify-content:space-between;gap:16px;margin-bottom:24px;align-items:center}.timeline-heading h2{font-size:20px}.timeline-heading span{color:var(--text2)}.timeline-scroll{overflow:auto;margin-bottom:18px;padding-right:24px}.timeline-row{display:flex;border-bottom:1px solid var(--border)}.timeline-label{width:160px;flex-shrink:0;display:flex;flex-direction:column;justify-content:center;gap:8px;position:sticky;left:0;background:var(--bg2);z-index:2;padding:12px}.timeline-label small{color:var(--text2);font-size:11px}.timeline-track{position:relative;flex-shrink:0;height:132px}.timeline-axis .timeline-track{height:48px}.timeline-tick{position:absolute;top:12px;font-size:12px;color:var(--text2)}.timeline-gridline{position:absolute;top:0;bottom:0;border-left:1px solid var(--border)}.timeline-show{position:absolute;top:12px;bottom:12px;border-radius:8px;border:1px solid #316796;background:#153b61;color:#cce6ff;padding:12px;display:flex;flex-direction:column;gap:6px;overflow:hidden}.timeline-show strong{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.timeline-show>span{font-size:11px}.timeline-show .admin-badge{align-self:flex-start;padding:2px 6px}.timeline-show:hover{background:#205580;border-color:#80baff}.timeline-show--draft{border-style:dashed}.timeline-show--cancelled{background:#3c2635;opacity:.7}
+.timeline{padding:24px;min-width:0}.timeline-heading{display:flex;justify-content:space-between;gap:16px;margin-bottom:16px;align-items:center}.timeline-heading h2{font-size:20px}.timeline-heading span{color:var(--text2)}.timeline-scroll{overflow:auto;margin-bottom:0;padding-right:24px}.timeline-row{display:flex;border-bottom:1px solid var(--border)}.timeline-label{width:160px;flex-shrink:0;display:flex;flex-direction:column;justify-content:center;gap:8px;position:sticky;left:0;background:var(--bg2);z-index:2;padding:12px}.timeline-label small{color:var(--text2);font-size:11px}.timeline-track{position:relative;flex-shrink:0;height:132px}.timeline-axis .timeline-track{height:48px}.timeline-tick{position:absolute;top:12px;font-size:12px;color:var(--text2)}.timeline-gridline{position:absolute;top:0;bottom:0;border-left:1px solid var(--border)}.timeline-show{position:absolute;top:6px;bottom:6px;border-radius:8px;border:1px solid #316796;background:#153b61;color:#cce6ff;padding:12px;display:flex;flex-direction:column;gap:6px;overflow:hidden}.timeline-show strong{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.timeline-show>span{font-size:11px}.timeline-show .admin-badge{align-self:flex-start;padding:2px 6px}.timeline-show:hover{background:#205580;border-color:#80baff}.timeline-show--draft{border-style:dashed}.timeline-show--cancelled{background:#3c2635;opacity:.7}
 /* Movie artwork complements titles without changing time-based block widths. */
 .schedule-movie-cell { display: flex; align-items: center; gap: 14px; min-width: 200px; }
 .schedule-movie-cell .admin-poster { width: 44px; height: 66px; flex-shrink: 0; border-radius: 5px; }
-.timeline-show { flex-direction: row; align-items: center; gap: 10px; padding: 10px; }
-.timeline-show .admin-poster { width: 40px; height: 60px; flex-shrink: 0; border-radius: 4px; box-shadow: 0 3px 10px #0005; }
+.timeline-show { flex-direction: row; align-items: center; gap: 8px; padding: 8px; }
+.timeline-show .admin-poster { width: 52px; height: 78px; flex-shrink: 0; border-radius: 4px; box-shadow: 0 3px 10px #0005; }
 .timeline-show__content { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.timeline-show__content strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; line-height: 1.4; font-size: 12px; }
-.timeline-show__content > span { font-size: 10px; white-space: nowrap; }
+.timeline-show__content strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; line-height: 1.35; font-size: 14px; }
+.timeline-show__content > span { font-size: 12px; white-space: nowrap; }
 .timeline-show__content .admin-badge { font-size: 10px; }
 .schedule-movie-preview { display: flex; align-items: center; gap: 24px; padding: 24px; max-width: 1040px; background: linear-gradient(110deg, #193754, var(--bg2)); }
 .schedule-movie-preview .admin-poster { width: 88px; height: 132px; flex-shrink: 0; border-radius: 7px; box-shadow: 0 8px 22px #0005; }
@@ -158,7 +158,7 @@
 .schedule-show-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .schedule-notes-badge { color: #efd08d; background: #493c24; gap: 4px; }
 .schedule-notes-badge svg { flex-shrink: 0; }
-.timeline-row:not(.timeline-axis) .timeline-track { height: 148px; }
+.timeline-row:not(.timeline-axis) .timeline-track { height: 116px; }
 .timeline-show__content .schedule-show-badges .admin-badge { padding: 2px 6px; font-size: 10px; }
 /* Schedule screens: tablet navigation and contained horizontal timelines. */
 .admin--schedules { min-width: 0; }
@@ -233,6 +233,11 @@
   .admin--schedules .schedule-edit-row:hover, .admin--schedules .schedule-edit-row:focus-within { background: #1b3a56; }
   .admin--schedules .schedule-edit-row:hover td, .admin--schedules .schedule-edit-row:focus-within td { background: transparent; }
 }
-.timeline-sticky-header { position: sticky; top: 0; z-index: 5; padding-top: 12px; background: var(--bg2); box-shadow: 0 6px 10px -8px #0008; }
+.timeline-sticky-header { position: sticky; top: 0; z-index: 5; padding-top: 0; background: var(--bg2); box-shadow: 0 6px 10px -8px #0008; }
 .timeline-axis-viewport { overflow: hidden; padding-right: 24px; }
 @media (max-width: 600px) { .timeline-axis-viewport { padding-right: 16px; } }
+
+.timeline-heading { justify-content: flex-start; flex-wrap: wrap; align-items: baseline; }
+.timeline-heading > span { font-size: 12px; white-space: nowrap; }
+.schedule-table-heading { padding: 20px 24px 0; }
+@media (max-width: 600px) { .schedule-table-heading { padding: 16px 12px 0; } }

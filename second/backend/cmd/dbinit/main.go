@@ -25,11 +25,20 @@ func main() {
 	seedPath := flag.String("seed", "../db/seed.sql", "path to seed.sql")
 	salesSeedPath := flag.String("sales-seed", "../db/seed-sales-2026.sql", "path to the November/December sales seed")
 	salesOnly := flag.Bool("sales-only", false, "add sales sample data to an existing database without resetting it")
+	scheduleSeedPath := flag.String("schedule-seed", "../db/seed-schedules-2026.sql", "path to the November/December schedule seed")
+	schedulesOnly := flag.Bool("schedules-only", false, "add November/December showtimes without resetting existing data")
 	flag.Parse()
+	if *salesOnly && *schedulesOnly {
+		fmt.Fprintln(os.Stderr, "dbinit: use either -sales-only or -schedules-only")
+		os.Exit(1)
+	}
 
-	sqlPaths := []string{*schemaPath, *seedPath, *salesSeedPath}
+	sqlPaths := []string{*schemaPath, *seedPath, *salesSeedPath, *scheduleSeedPath}
 	if *salesOnly {
 		sqlPaths = []string{*salesSeedPath}
+	}
+	if *schedulesOnly {
+		sqlPaths = []string{*scheduleSeedPath}
 	}
 	if err := run(*dbPath, sqlPaths...); err != nil {
 		fmt.Fprintf(os.Stderr, "dbinit: %v\n", err)
