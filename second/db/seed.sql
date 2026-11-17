@@ -408,14 +408,26 @@ SELECT g.reservation_id, a.seat_code
 FROM _seed_assignments a
 JOIN _seed_groups g ON g.schedule_id = a.schedule_id AND g.group_no = a.group_no;
 
+-- 支払いシード (payments)
+-- 売上管理（/admin/sales）の表示確認用。上の予約はすべて確定済みなので、
+-- 予約時に支払い済みとなるクレジットカード・QR決済の「paid」として登録する。
+-- （コンビニ払いは入金確定処理がなく売上にならないため含めない）
+-- 支払日時は上映の1〜7日前に散らし、日本時間の日付をまたぐよう時刻もずらす。保存形式はアプリと同じUTC。
 INSERT INTO payments
-    (reservation_id, payment_method_id, amount, status, paid_at, created_at, updated_at)
-SELECT r.id, 'PT001', d.subtotal + r.surcharge_unit_price * g.seat_count,
-    'paid', '2026-05-20T10:00:00+09:00',
-    '2026-05-20T10:00:00+09:00', '2026-05-20T10:00:00+09:00'
-FROM _seed_groups g
-JOIN reservations r ON r.id = g.reservation_id
-JOIN reservation_details d ON d.reservation_id = r.id;
+    (reservation_id, payment_method_id, amount, status, paid_at, payment_due_at, created_at, updated_at)
+SELECT
+    r.id,
+    CASE r.id % 3 WHEN 0 THEN 'PT002' ELSE 'PT001' END,
+    rd.subtotal + r.surcharge_unit_price * g.seat_count,
+    'paid',
+    strftime('%Y-%m-%dT%H:%M:%SZ', sch.start_at, '-' || (r.id % 7 + 1) || ' days', '-' || (r.id % 11) || ' hours'),
+    NULL,
+    strftime('%Y-%m-%dT%H:%M:%SZ', sch.start_at, '-' || (r.id % 7 + 1) || ' days', '-' || (r.id % 11) || ' hours'),
+    strftime('%Y-%m-%dT%H:%M:%SZ', sch.start_at, '-' || (r.id % 7 + 1) || ' days', '-' || (r.id % 11) || ' hours')
+FROM _seed_groups AS g
+JOIN reservations AS r ON r.id = g.reservation_id
+JOIN reservation_details AS rd ON rd.reservation_id = r.id
+JOIN schedules AS sch ON sch.id = r.schedule_id;
 
 DROP TABLE _seed_groups;
 DROP TABLE _seed_assignments;

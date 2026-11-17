@@ -87,7 +87,7 @@ npm.cmd run dev
 - `http://localhost:5173/admin/schedules` - 上映スケジュール一覧（日付・スクリーン・作品名・公開状態で検索）
 - `http://localhost:5173/admin/schedules/new` - 上映回登録
 - `http://localhost:5173/admin/schedules/157/edit` - 上映回編集（`157` は上映回ID）
-- `http://localhost:5173/admin/sales` - 売上管理（準備中）
+- `http://localhost:5173/admin/sales` - 売上管理（期間・集計基準・映画で絞り込み、映画別/上映回別/券種別/支払い方法別/割引の内訳、明細、CSV出力。条件は URL のクエリに保存される）
 - `http://localhost:5173/admin/reservations` - 上映回の座席状況、座席図からの予約詳細確認、予約の登録・編集・取消
 
 管理画面のページは `frontend/src/admin/pages/` に機能ごとのフォルダで置いています（`movies/`・`schedules/`・`sales/`・`reservations/`）。URL は `frontend/src/admin/routes.ts`、表示するページは `frontend/src/admin/AdminApp.tsx`、サイドバーのメニューは `frontend/src/admin/components/AdminLayout.tsx` で設定します。

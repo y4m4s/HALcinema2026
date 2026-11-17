@@ -3,6 +3,7 @@ import { listMovies } from '../api'
 import { AdminLayout } from '../components/AdminLayout'
 import { Poster } from '../components/Poster'
 import { StatusBadge } from '../components/StatusBadge'
+import { SalesTodayCard } from './sales/SalesTodayCard'
 import { STATUS_OPTIONS } from '../constants'
 import { formatDotDate, formatRelativeTime } from '../format'
 import type { AdminMovie } from '../types'
@@ -82,6 +83,8 @@ export function DashboardPage() {
               </div>
             ))}
           </section>
+
+          <SalesTodayCard />
 
           <section className="admin-card admin-recent" aria-labelledby="admin-recent-title">
             <div className="admin-recent__header">
