@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -16,7 +17,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// 売上テストは seed（2026年5月の上映週）と重ならない 2026年11〜12月にデータを作って検証する。
+// 通常の売上テストは5月の基本シードのみを読み、11〜12月に検証用データを作る。
+// 11〜12月の追加シードは TestSalesSupplementalSeed で個別に検証する。
 
 type salesTestEnv struct {
 	t     *testing.T
@@ -190,6 +192,111 @@ func mustSalesFilter(t *testing.T, query string) salesFilter {
 
 func adult(quantity int) testSaleLine {
 	return testSaleLine{ticketTypeID: 2, quantity: quantity, unitPrice: 1800}
+}
+
+func TestSalesSummaryAvailablePeriod(t *testing.T) {
+	env := openTestSalesEnv(t)
+	env.exec(`DELETE FROM payments`)
+	ctx := context.Background()
+	const emptyRange = "from=2027-01-01&to=2027-01-31"
+
+	check := func(query string, want *salesAvailablePeriod) {
+		t.Helper()
+		summary, err := env.store.Summary(ctx, mustSalesFilter(t, query))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if summary.Current != (salesTotals{}) {
+			t.Fatalf("empty period totals = %+v", summary.Current)
+		}
+		got := summary.AvailablePeriod
+		if (got == nil) != (want == nil) || (got != nil && want != nil && *got != *want) {
+			t.Fatalf("available period for %s = %+v, want %+v", query, got, want)
+		}
+	}
+	check(emptyRange, nil)
+
+	first := env.addSchedule("M001", "SCR004", "2026-12-05T10:00:00+09:00", "2026-12-05T12:00:00+09:00")
+	last := env.addSchedule("M002", "SCR004", "2026-12-06T10:00:00+09:00", "2026-12-06T12:00:00+09:00")
+	env.addSale(testSale{scheduleID: first, paidAt: "2026-11-30T15:00:00Z", lines: []testSaleLine{adult(1)}})
+	env.addSale(testSale{scheduleID: last, paidAt: "2026-12-31T14:59:59Z", lines: []testSaleLine{child(2)}})
+	env.addSale(testSale{scheduleID: last, paymentStatus: "failed", paidAt: "2027-01-20T00:00:00Z", lines: []testSaleLine{adult(1)}})
+	check(emptyRange, &salesAvailablePeriod{From: "2026-12-01", To: "2026-12-31"})
+	check(emptyRange+"&basis=screening", &salesAvailablePeriod{From: "2026-12-05", To: "2026-12-06"})
+	check(emptyRange+"&movieId=M002", &salesAvailablePeriod{From: "2026-12-31", To: "2026-12-31"})
+	check(emptyRange+"&movieId=unknown", nil)
+	query := url.Values{"from": {"2027-01-01"}, "to": {"2027-01-31"}, "scheduleId": {itoa(int(first))}}
+	check(query.Encode(), &salesAvailablePeriod{From: "2026-12-01", To: "2026-12-01"})
+
+	// 画面から案内された月を指定すると、DBの金額・枚数・件数が取得できる。
+	summary, err := env.store.Summary(ctx, mustSalesFilter(t, "from=2026-12-01&to=2026-12-31"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (salesTotals{Sales: 3800, Tickets: 3, Reservations: 2}); summary.Current != want {
+		t.Fatalf("latest month totals = %+v, want %+v", summary.Current, want)
+	}
+}
+
+func TestSalesSupplementalSeed(t *testing.T) {
+	env := openTestSalesEnv(t)
+	contents, err := os.ReadFile(filepath.Join("..", "..", "..", "db", "seed-sales-2026.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	env.exec(`UPDATE reservations SET customer_name = '保持対象' WHERE id = 1`)
+	env.exec(string(contents))
+	ctx := context.Background()
+	for _, month := range []struct {
+		from, to            string
+		sales, reservations int
+	}{
+		{"2026-11-01", "2026-11-30", 1698400, 446},
+		{"2026-12-01", "2026-12-31", 1756900, 466},
+	} {
+		filter := mustSalesFilter(t, "from="+month.from+"&to="+month.to)
+		summary, err := env.store.Summary(ctx, filter)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if summary.Current.Sales != month.sales || summary.Current.Reservations != month.reservations {
+			t.Fatalf("%s totals = %+v", month.from, summary.Current)
+		}
+		trends, err := env.store.Trends(ctx, filter, salesIntervalDay)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, point := range trends.Points {
+			if point.Sales <= 0 {
+				t.Fatalf("missing daily sales: %+v", point)
+			}
+		}
+		methods, err := env.store.breakdownByPaymentMethod(ctx, filter)
+		if err != nil || len(methods) != 2 || methods[0].Sales+methods[1].Sales != summary.Current.Sales {
+			t.Fatalf("payment breakdown = %+v, error = %v", methods, err)
+		}
+	}
+	var before, after int
+	if err := env.db.QueryRow(`SELECT COUNT(*) FROM reservations`).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	env.exec(string(contents))
+	if err := env.db.QueryRow(`SELECT COUNT(*) FROM reservations`).Scan(&after); err != nil {
+		t.Fatal(err)
+	}
+	if before != after {
+		t.Fatalf("reapplying sales seed duplicates reservations: %d -> %d", before, after)
+	}
+	var retained string
+	if err := env.db.QueryRow(`SELECT customer_name FROM reservations WHERE id = 1`).Scan(&retained); err != nil || retained != "保持対象" {
+		t.Fatalf("existing reservation changed: %s, error = %v", retained, err)
+	}
+	var invalidSeats int
+	if err := env.db.QueryRow(`SELECT COUNT(*) FROM reservations r JOIN reservation_details d ON d.reservation_id = r.id
+		WHERE r.customer_email LIKE 'seed-sales-2026+%' AND r.status = 'confirmed'
+		AND d.quantity != (SELECT COUNT(*) FROM reservation_seats s WHERE s.reservation_detail_id = d.id)`).Scan(&invalidSeats); err != nil || invalidSeats != 0 {
+		t.Fatalf("seat quantity mismatches = %d, error = %v", invalidSeats, err)
+	}
 }
 func child(quantity int) testSaleLine {
 	return testSaleLine{ticketTypeID: 5, quantity: quantity, unitPrice: 1000}
@@ -648,7 +755,8 @@ func TestSalesHandlers(t *testing.T) {
 		t.Fatalf("summary status = %d body = %s", rec.Code, rec.Body)
 	}
 	var summary salesSummaryResponse
-	if err := json.Unmarshal(rec.Body.Bytes(), &summary); err != nil || summary.Current.Sales != 1800 || summary.From != "2026-12-01" {
+	if err := json.Unmarshal(rec.Body.Bytes(), &summary); err != nil || summary.Current.Sales != 1800 || summary.From != "2026-12-01" ||
+		summary.AvailablePeriod == nil || summary.AvailablePeriod.To != "2026-12-01" {
 		t.Fatalf("summary = %+v err = %v", summary, err)
 	}
 

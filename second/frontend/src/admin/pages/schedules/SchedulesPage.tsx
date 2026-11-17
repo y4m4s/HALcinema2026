@@ -7,6 +7,7 @@ import { ScheduleWeekPicker } from '../../components/ScheduleWeekPicker'
 import { Poster } from '../../components/Poster'
 import { takeFlashMessage } from '../../navigation'
 import { getScheduleOptions, jstParts, listSchedules, todayJST, rangeLabel, weekFromDate, type Schedule, type ScheduleOptions } from '../../schedules'
+import './schedules.css'
 
 export function SchedulesPage() {
   const [date, setDate] = useState(() => {
@@ -59,7 +60,7 @@ export function SchedulesPage() {
     {error && <div className="admin-alert admin-alert--error" role="alert">{error} <button className="admin-btn admin-btn--secondary admin-btn--sm" onClick={() => { setError(''); setLoading(true); setReload((v) => v + 1) }}>再読み込み</button></div>}
     <section className="admin-card schedule-filters schedule-filters--simple" aria-label="上映回の絞り込み">
       <label className="admin-field schedule-title-search"><span className="admin-field__label">映画タイトル</span><input className="admin-input" type="search" placeholder="映画タイトルで検索" value={query} onChange={(e) => change(setQuery, e.target.value)} /></label>
-      <div className="admin-field"><span className="admin-field__label" id="schedule-week-label">表示する週（日本時間）</span>
+      <div className="admin-field"><span className="admin-field__label" id="schedule-week-label">表示する週</span>
         <button type="button" className="schedule-range-trigger" aria-labelledby="schedule-week-label schedule-week-value" aria-haspopup="dialog" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(true)}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" stroke="currentColor" strokeWidth="1.5"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>
           <span id="schedule-week-value">{rangeLabel(weekStart)}</span><span className="schedule-range-trigger__badge">7日間</span>
@@ -68,7 +69,7 @@ export function SchedulesPage() {
     </section>
     <div className="schedule-view-controls">
       <div className="schedule-controls-heading">
-        <div className="schedule-date-heading"><span>上映日</span><small>日付タブで1日ずつ切り替え</small></div>
+        <div className="schedule-date-heading"><span>上映日</span></div>
         <div className="schedule-view-switch" role="group" aria-label="表示形式">
           <span className="schedule-view-label">表示</span>
           <div className="schedule-view-segments">
@@ -92,6 +93,7 @@ export function SchedulesPage() {
     </div>
     {view === 'timeline' && date && !loading && !error && options && <ScheduleTimeline date={date} items={items} screens={options.screens} />}
     <div className="admin-card admin-table-wrap" aria-busy={loading} hidden={view === 'timeline' && Boolean(date) && !loading && !error}>
+      {view === 'table' && !error && <div className="timeline-heading schedule-table-heading"><h2>上映スケジュール</h2><span role="status">{date.replaceAll('-', '/')} · {loading ? '読み込み中…' : `全${items.length}件`}</span></div>}
       {loading ? <p className="admin-state" role="status">読み込み中…</p> : !error && items.length === 0 ? <p className="admin-state">条件に一致する上映回はありません。</p> : !error && <table className="admin-table schedule-table">
         <caption className="admin-visually-hidden">{date || '全日'}の上映スケジュール</caption>
         <thead><tr><th scope="col">映画タイトル</th><th scope="col">上映日</th><th scope="col">開始</th><th scope="col">終了予定</th><th scope="col">スクリーン</th><th scope="col">公開状態</th></tr></thead>
@@ -105,7 +107,6 @@ export function SchedulesPage() {
         })}</tbody>
       </table>}
     </div>
-    {!loading && !error && <p className="admin-field__hint" role="status">全{items.length}件</p>}
     {calendarOpen && <ScheduleWeekPicker startDate={weekStart} onClose={() => setCalendarOpen(false)} onApply={(start) => { setWeekStart(start); change(setDate, start); setCalendarOpen(false) }} />}
   </AdminLayout>
 }

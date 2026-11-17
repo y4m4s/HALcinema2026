@@ -7,15 +7,10 @@ import { SalesTodayCard } from './sales/SalesTodayCard'
 import { STATUS_OPTIONS } from '../constants'
 import { formatDotDate, formatRelativeTime } from '../format'
 import type { AdminMovie } from '../types'
+import './DashboardPage.css'
+import { TodayOperations } from './TodayOperations'
 
 type LoadState = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; movies: AdminMovie[] }
-
-const MENU_ITEMS = [
-  { label: '映画情報管理', en: 'MOVIES', href: '/admin/movies' },
-  { label: 'スケジュール管理', en: 'SCHEDULES', href: '/admin/schedules' },
-  { label: '売上管理', en: 'SALES', href: '/admin/sales' },
-  { label: '座席/予約管理', en: 'RESERVATIONS', href: '/admin/reservations' },
-]
 
 export function DashboardPage() {
   const [state, setState] = useState<LoadState>({ kind: 'loading' })
@@ -47,14 +42,17 @@ export function DashboardPage() {
       actions={
         <>
           <a className="admin-btn admin-btn--secondary" href="/admin/movies">
-            映画一覧を見る
+            映画一覧
           </a>
           <a className="admin-btn admin-btn--primary" href="/admin/movies/new">
-            ＋ 新規映画登録
+            映画を登録
           </a>
         </>
       }
     >
+      <TodayOperations />
+      <div className="dashboard-overview">
+      <SalesTodayCard />
       {state.kind === 'error' ? (
         <div className="admin-card admin-state" role="alert">
           <p>映画情報を読み込めませんでした。</p>
@@ -64,9 +62,8 @@ export function DashboardPage() {
         </div>
       ) : (
         <>
-          <section className="admin-stats" aria-label="映画の件数">
             {STATUS_OPTIONS.map((option) => (
-              <div key={option.value} className="admin-card admin-stat">
+              <section key={option.value} className="admin-card admin-stat" aria-label={`${option.label}の映画件数`}>
                 <p className="admin-stat__label">
                   <span className={`admin-stat__dot admin-stat__dot--${option.value}`} aria-hidden="true" />
                   <span className="admin-stat__ja">{option.label}</span>
@@ -80,19 +77,18 @@ export function DashboardPage() {
                   )}
                   <span className="admin-stat__unit">作品</span>
                 </p>
-              </div>
+              </section>
             ))}
-          </section>
 
-          <SalesTodayCard />
+
 
           <section className="admin-card admin-recent" aria-labelledby="admin-recent-title">
             <div className="admin-recent__header">
               <h2 id="admin-recent-title" className="admin-recent__title">
                 最近更新した映画
               </h2>
-              <a className="admin-link" href="/admin/movies">
-                すべて見る →
+              <a className="admin-btn admin-btn--secondary admin-btn--sm" href="/admin/movies">
+                映画一覧
               </a>
             </div>
             {state.kind === 'loading' && <p className="admin-state admin-state--inline">読み込み中…</p>}
@@ -121,22 +117,7 @@ export function DashboardPage() {
           </section>
         </>
       )}
-
-      <section className="admin-card admin-menu" aria-labelledby="admin-menu-title">
-        <h2 id="admin-menu-title" className="admin-menu__title">
-          管理メニュー
-        </h2>
-        <ul className="admin-menu__list">
-          {MENU_ITEMS.map((item) => (
-            <li key={item.href}>
-              <a className="admin-menu__item" href={item.href}>
-                <span className="admin-menu__ja">{item.label}</span>
-                <span className="admin-menu__en">{item.en}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      </section>
+      </div>
     </AdminLayout>
   )
 }

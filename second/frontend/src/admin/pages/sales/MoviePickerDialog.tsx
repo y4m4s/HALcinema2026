@@ -52,7 +52,6 @@ export function MoviePickerDialog({ movies, failed, selectedId, onClose, onSelec
         <h2 id="admin-movie-picker-title" className="admin-dialog__title">
           映画で絞り込む
         </h2>
-        <p className="admin-dialog__hint">選んだ映画の売上だけを集計します</p>
 
         <div className="admin-movie-picker__tools">
           <label className="admin-search admin-movie-picker__search">

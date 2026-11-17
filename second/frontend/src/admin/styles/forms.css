@@ -1,0 +1,151 @@
+.admin-form__row {
+  display: grid;
+  gap: 20px;
+}
+
+.admin-form__row--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.admin-form__row--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.admin-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.admin-field__label {
+  align-self: flex-start;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.admin-field__hint,
+.admin-field__error {
+  font-size: 12px;
+}
+
+.admin-field__hint {
+  color: var(--text2);
+}
+
+.admin-field__error {
+  color: var(--admin-danger);
+}
+
+.admin-input,
+.admin-select select {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  background: var(--bg);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: normal;
+  color: #fff;
+  color-scheme: dark;
+}
+
+.admin-input::placeholder {
+  color: var(--admin-placeholder);
+}
+
+.admin-input:focus,
+.admin-select select:focus {
+  border-color: var(--accent2);
+  outline: none;
+}
+
+.admin-field.is-invalid .admin-input,
+.admin-field.is-invalid .admin-select select {
+  border-color: var(--red2);
+}
+
+.admin-input--mono {
+  font-family: var(--mono);
+}
+
+.admin-textarea {
+  height: 96px;
+  line-height: 1.7;
+  resize: vertical;
+}
+
+.admin-select {
+  position: relative;
+}
+
+.admin-select::after {
+  content: '▾';
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  font-size: 12px;
+  color: var(--text2);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.admin-select select {
+  padding-right: 36px;
+  appearance: none;
+  cursor: pointer;
+}
+
+.admin-select select.is-placeholder {
+  color: var(--admin-placeholder);
+}
+
+.admin-select option {
+  background: var(--bg2);
+  color: #fff;
+}
+
+.admin-genre-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.admin-genre-trigger:hover {
+  border-color: var(--accent2);
+}
+
+.admin-genre-trigger__value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-genre-trigger__value.is-placeholder {
+  color: var(--admin-placeholder);
+}
+
+.admin-genre-trigger__action {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent2);
+}
+
+@media (max-width: 768px) {
+
+  .admin-form__row--3,
+  .admin-form__row--2 {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+
+}

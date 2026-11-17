@@ -3,6 +3,7 @@ import { formatCount, formatYen, todayJst } from '../../format'
 import { getSalesSummary } from '../../salesApi'
 import type { SalesFilterQuery } from '../../salesTypes'
 import { useSalesResource } from './useSalesQuery'
+import './SalesTodayCard.css'
 
 const loadSummary = (filter: SalesFilterQuery, signal: AbortSignal) => getSalesSummary(filter, signal)
 
@@ -20,8 +21,8 @@ export function SalesTodayCard() {
         <h2 id="admin-sales-today-title" className="admin-recent__title">
           今日の売上
         </h2>
-        <a className="admin-link" href={`/admin/sales?from=${filter.from}&to=${filter.to}`}>
-          売上管理を開く →
+        <a className="admin-btn admin-btn--secondary admin-btn--sm" href={`/admin/sales?from=${filter.from}&to=${filter.to}`}>
+          売上管理
         </a>
       </div>
       {state.kind === 'loading' && <span className="admin-skeleton admin-skeleton--wide" aria-label="読み込み中" />}
@@ -34,12 +35,11 @@ export function SalesTodayCard() {
         </p>
       )}
       {state.kind === 'ready' && (
-        <p className="admin-sales-today__value">
-          <span className="admin-stat__num admin-stat__num--compact">{formatYen(state.data.current.sales)}</span>
-          <span className="admin-stat__unit">
-            {formatCount(state.data.current.tickets)}枚／{formatCount(state.data.current.reservations)}件（前日 {formatYen(state.data.previous.sales)}）
-          </span>
-        </p>
+        <div className="admin-sales-today__value">
+          <p className="admin-sales-today__amount">{formatYen(state.data.current.sales)}</p>
+          <p className="admin-sales-today__details">{formatCount(state.data.current.tickets)}枚 · {formatCount(state.data.current.reservations)}件</p>
+          <p className="admin-sales-today__previous">前日 {formatYen(state.data.previous.sales)}</p>
+        </div>
       )}
     </section>
   )

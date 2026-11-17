@@ -92,6 +92,16 @@ npm.cmd run dev
 
 管理画面のページは `frontend/src/admin/pages/` に機能ごとのフォルダで置いています（`movies/`・`schedules/`・`sales/`・`reservations/`）。URL は `frontend/src/admin/routes.ts`、表示するページは `frontend/src/admin/AdminApp.tsx`、サイドバーのメニューは `frontend/src/admin/components/AdminLayout.tsx` で設定します。
 
+管理画面の共通CSSは `frontend/src/admin/admin.css` を入口に、`styles/` のレイアウト・共通部品・フォーム・テーブルへ分割しています。機能固有のCSSは各ページの隣（`DashboardPage.css`、`movies/movies.css`、`schedules/schedules.css`、`sales/sales.css`、`reservations/reservations.css`）に置き、その機能から読み込みます。共用カレンダーと「今日の売上」カードは、それぞれ `ScheduleWeekPicker.css`・`SalesTodayCard.css` で管理します。
+
+売上管理はDBの支払い済み決済（`payments.status = 'paid'`）を集計します。初期表示の期間は日本時間の今月です。この期間に売上がない場合は、選択中の映画・上映回と集計基準に合わせて、実際に売上がある期間と「最新の売上月を表示」ボタンを表示します。過去のシードデータを確認するためにDBを初期化し直す必要はありません。
+
+売上の期間は開始日・終了日のカレンダーで選ぶか、`20261101`・`2026/11/01` のように入力し、「適用」または Enter で反映します。
+
+11月・12月の上映スケジュールは `db/seed-schedules-2026.sql` で全8スクリーンに午前・午後・夕方の枠を追加します。映画の上映時間と設定済みの準備時間を確認し、既存の上映と重なる候補は追加しません。通常の初期化にも含まれます。既存DBへ上映回だけを追加する場合は、`second/backend` で `go run ./cmd/dbinit -schedules-only` を実行してください。予約・決済は変更せず、再実行しても重複しません。
+
+通常のDB初期化では `db/seed-sales-2026.sql` も読み込み、2026年11月・12月の日別売上、複数の映画・券種・支払方法、クーポン・追加料金・13日のサービスデーと、売上対象外の期限切れ・決済失敗のサンプルを追加します。**既存DBのデータを残して追加する場合**は、`second/backend` で `go run ./cmd/dbinit -sales-only` を実行してください。再実行しても重複しません。既存の上映回と準備時間を含めて重なるサンプル上映回は追加しません。
+
 管理画面からアップロードしたポスター画像は `second/uploads/posters/` に保存されます（Git 管理対象外）。保存先は環境変数 `POSTER_UPLOAD_DIR` で変更できます。管理者の認証はまだ実装していません。
 
 座席/予約管理の取消は履歴を残したまま座席を解放します。支払済み予約の返金は自動実行されません。管理者認証が未実装のため、個人情報を含む管理APIを外部公開しないでください。

@@ -1,3 +1,4 @@
+import './admin.css'
 import { useEffect, useRef, useState } from 'react'
 import { AdminLayout } from './components/AdminLayout'
 import { navigate } from './navigation'

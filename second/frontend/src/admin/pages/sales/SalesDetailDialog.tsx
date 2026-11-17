@@ -175,7 +175,6 @@ export function SalesDetailDialog({ reservationNo, onClose }: SalesDetailDialogP
         )}
 
         <div className="admin-dialog__footer">
-          <p className="admin-dialog__count">日時は日本時間で表示しています</p>
           <div className="admin-dialog__actions">
             <button type="button" className="admin-btn admin-btn--secondary" onClick={onClose} autoFocus>
               閉じる

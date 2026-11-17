@@ -7,7 +7,7 @@ import { PAGE_SIZE, STATUS_OPTIONS } from '../../constants'
 import { formatDotDate } from '../../format'
 import { takeFlashMessage } from '../../navigation'
 import type { AdminMovie, MovieStatus } from '../../types'
-import { useMovieDeletion } from '../../useMovieDeletion'
+import './movies.css'
 
 type LoadState = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; movies: AdminMovie[] }
 type Filter = 'all' | MovieStatus
@@ -23,7 +23,7 @@ export function MovieListPage() {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [page, setPage] = useState(1)
-  const [message, setMessage] = useState(() => takeFlashMessage())
+  const [message] = useState(() => takeFlashMessage())
 
   useEffect(() => {
     let active = true
@@ -34,11 +34,6 @@ export function MovieListPage() {
       active = false
     }
   }, [reloadKey])
-
-  const deletion = useMovieDeletion((movie) => {
-    setMessage(`「${movie.title}」を削除しました`)
-    setState((prev) => (prev.kind === 'ready' ? { kind: 'ready', movies: prev.movies.filter((m) => m.id !== movie.id) } : prev))
-  })
 
   const retry = () => {
     setState({ kind: 'loading' })
@@ -69,17 +64,7 @@ export function MovieListPage() {
         </a>
       }
     >
-      {deletion.error ? (
-        <p className="admin-alert admin-alert--error" role="alert">
-          {deletion.error}
-        </p>
-      ) : (
-        message && (
-          <p className="admin-alert admin-alert--success" role="status">
-            {message}
-          </p>
-        )
-      )}
+      {message && <p className="admin-alert admin-alert--success" role="status">{message}</p>}
 
       <div className="admin-toolbar">
         <label className="admin-search">
@@ -147,17 +132,16 @@ export function MovieListPage() {
                 <th scope="col" className="admin-table__date">公開日</th>
                 <th scope="col" className="admin-table__duration">上映時間</th>
                 <th scope="col" className="admin-table__status">状態</th>
-                <th scope="col" className="admin-table__actions">操作</th>
               </tr>
             </thead>
             <tbody>
               {visible.map((movie) => (
-                <tr key={movie.id}>
+                <tr key={movie.id} className="movie-list-row">
                   <td className="admin-table__poster">
                     <Poster url={movie.posterUrl} title={movie.title} size="md" />
                   </td>
                   <td className="admin-table__title">
-                    <p className="admin-table__name">{movie.title}</p>
+                    <a className="admin-table__name movie-list-row__link" href={`/admin/movies/${movie.id}/edit`} aria-label={`${movie.title}の詳細・編集画面を開く`}>{movie.title}</a>
                     {movie.titleEn && <p className="admin-table__en">{movie.titleEn}</p>}
                   </td>
                   <td className="admin-table__date" data-label="公開日">
@@ -168,24 +152,6 @@ export function MovieListPage() {
                   </td>
                   <td className="admin-table__status">
                     <StatusBadge status={movie.status} />
-                  </td>
-                  <td className="admin-table__actions">
-                    <a
-                      className="admin-btn admin-btn--secondary admin-btn--sm"
-                      href={`/admin/movies/${movie.id}/edit`}
-                      aria-label={`${movie.title}を編集`}
-                    >
-                      編集
-                    </a>
-                    <button
-                      type="button"
-                      className="admin-btn admin-btn--danger admin-btn--sm"
-                      onClick={() => deletion.remove(movie)}
-                      disabled={Boolean(deletion.deletingId)}
-                      aria-label={`${movie.title}を削除`}
-                    >
-                      {deletion.deletingId === movie.id ? '削除中…' : '削除'}
-                    </button>
                   </td>
                 </tr>
               ))}

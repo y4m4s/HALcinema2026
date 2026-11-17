@@ -40,6 +40,7 @@ export type SalesSummary = SalesMeta & {
   previous: SalesTotals
   previousFrom: string
   previousTo: string
+  availablePeriod: { from: string; to: string } | null
 }
 
 export type SalesTrendPoint = {

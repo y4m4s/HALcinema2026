@@ -7,6 +7,7 @@ import { Poster } from '../../components/Poster'
 import { navigate } from '../../navigation'
 import { deleteSchedule, getSchedule, getScheduleOptions, hasOverlap, jstParts, listSchedules, saveSchedule, scheduleEnd, todayJST, validateScheduleInput, type Schedule, type ScheduleErrors, type ScheduleInput, type ScheduleOptions } from '../../schedules'
 import type { AdminMovie } from '../../types'
+import './schedules.css'
 
 function Field({ name, label, error, children }: { name: string; label: string; error?: string; children: ReactNode }) {
   return <div className={`admin-field ${error ? 'is-invalid' : ''}`}><label className="admin-field__label" htmlFor={`schedule-${name}`}>{label}</label>{children}{error && <p className="admin-field__error" id={`schedule-${name}-error`}>{error}</p>}</div>

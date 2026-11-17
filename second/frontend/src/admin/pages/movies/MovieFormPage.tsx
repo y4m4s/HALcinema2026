@@ -2,12 +2,14 @@ import { useEffect, useId, useRef, useState, type DragEvent, type FormEvent, typ
 import { AdminApiError, createMovie, getMovie, updateMovie } from '../../api'
 import { AdminLayout } from '../../components/AdminLayout'
 import { GenreDialog } from '../../components/GenreDialog'
+import { ScheduleWeekPicker } from '../../components/ScheduleWeekPicker'
 import { GENRE_OPTIONS, POSTER_TYPES, RATING_OPTIONS, STATUS_OPTIONS, SYNOPSIS_MAX } from '../../constants'
-import { fileNameFromUrl, formatDateTime, formatFileSize } from '../../format'
+import { fileNameFromUrl, formatDateTime, formatFileSize, isValidDate, todayJst } from '../../format'
 import { navigate } from '../../navigation'
 import type { AdminMovie, MovieFieldErrors, MovieInput, MovieStatus } from '../../types'
 import { useMovieDeletion } from '../../useMovieDeletion'
 import { validateMovieInput } from '../../validation'
+import './movies.css'
 
 type FormValues = {
   title: string
@@ -121,6 +123,7 @@ export function MovieFormPage(props: MovieFormPageProps) {
   const [posterPreview, setPosterPreview] = useState('')
   const [dragging, setDragging] = useState(false)
   const [genreDialogOpen, setGenreDialogOpen] = useState(false)
+  const [calendarOpen, setCalendarOpen] = useState(false)
   const [errors, setErrors] = useState<MovieFieldErrors>({})
   const [submitError, setSubmitError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -369,16 +372,20 @@ export function MovieFormPage(props: MovieFormPageProps) {
                 </div>
               </Field>
               <Field id={fieldId('date')} label="公開日" error={errors.screeningStartDate}>
-                <input
+                <button
                   id={fieldId('date')}
                   name="screeningStartDate"
-                  type="date"
-                  className="admin-input admin-input--mono"
-                  value={values.screeningStartDate}
+                  type="button"
+                  className="admin-input admin-input--mono movie-date-trigger"
+                  aria-haspopup="dialog"
+                  aria-expanded={calendarOpen}
                   aria-invalid={Boolean(errors.screeningStartDate)}
                   aria-describedby={describedBy(fieldId('date'), errors.screeningStartDate)}
-                  onChange={(event) => setValue('screeningStartDate', event.target.value)}
-                />
+                  onClick={() => setCalendarOpen(true)}
+                >
+                  <span className={values.screeningStartDate ? undefined : 'movie-date-trigger__placeholder'}>{values.screeningStartDate ? values.screeningStartDate.replaceAll('-', '/') : '日付を選択'}</span>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M8 3v4M16 3v4M3 11h18" /></svg>
+                </button>
               </Field>
               <Field id={fieldId('duration')} label="上映時間（分）" error={errors.durationMin}>
                 <input
@@ -501,6 +508,9 @@ export function MovieFormPage(props: MovieFormPageProps) {
       {genreDialogOpen && (
         <GenreDialog options={genreOptions} selected={values.genres} onClose={closeGenreDialog} onApply={applyGenres} />
       )}
+      {calendarOpen && <ScheduleWeekPicker selectionMode="day" dateLabel="公開日"
+        startDate={isValidDate(values.screeningStartDate) ? values.screeningStartDate : todayJst()}
+        onClose={() => setCalendarOpen(false)} onApply={(date) => { setValue('screeningStartDate', date); setCalendarOpen(false) }} />}
     </AdminLayout>
   )
 }
