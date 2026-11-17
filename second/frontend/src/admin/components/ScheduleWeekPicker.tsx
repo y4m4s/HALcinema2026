@@ -8,6 +8,7 @@ export function ScheduleWeekPicker({ startDate, onApply, onClose, selectionMode 
   const [draft, setDraft] = useState(startDate)
   const [month, setMonth] = useState(() => startDate.slice(0, 7) + '-01')
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const backdropPressed = useRef(false)
   const uid = useId()
   const single = selectionMode === 'day'
   const end = single ? draft : weekFromDate(draft)[6].date
@@ -21,13 +22,23 @@ export function ScheduleWeekPicker({ startDate, onApply, onClose, selectionMode 
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null
-    dialogRef.current?.showModal()
-    dialogRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus()
-    return () => previous?.focus()
+    const dialog = dialogRef.current
+    if (dialog && !dialog.open) dialog.showModal()
+    dialog?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus()
+    return () => { dialog?.close(); previous?.focus() }
   }, [])
 
   const moveMonth = (offset: number) => setMonth(new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + offset, 1)).toISOString().slice(0, 10))
-  return <dialog ref={dialogRef} className="admin-dialog schedule-calendar" aria-labelledby={`${uid}-title`} aria-describedby={`${uid}-hint`} onCancel={(e) => { e.preventDefault(); onClose() }}>
+  return <dialog ref={dialogRef} className="admin-dialog schedule-calendar" aria-labelledby={`${uid}-title`} aria-describedby={`${uid}-hint`} onCancel={(e) => { e.preventDefault(); onClose() }}
+    onPointerDown={(event) => {
+      const rect = event.currentTarget.getBoundingClientRect()
+      backdropPressed.current = event.target === event.currentTarget &&
+        (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom)
+    }}
+    onClick={(event) => {
+      if (backdropPressed.current && event.target === event.currentTarget) onClose()
+      backdropPressed.current = false
+    }}>
     <div className="schedule-calendar__body">
       <div className="schedule-calendar__title"><h2 id={`${uid}-title`}>{single ? `${dateLabel}を選択` : '表示する週を選択'}</h2><button type="button" className="schedule-calendar__nav" aria-label="閉じる" onClick={onClose}>×</button></div>
       <p id={`${uid}-hint`} className="admin-field__hint">{single ? `${dateLabel}を選択してください。` : '開始日を選ぶと、その日から7日間が選択されます。'}</p>

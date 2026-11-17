@@ -11,6 +11,11 @@
 @media (prefers-reduced-motion: reduce) { .movie-list-row td { transition: none; } }
 
 /* ---------- フォーム ---------- */
+.movie-date-trigger { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; cursor: pointer; }
+.movie-date-trigger svg { flex-shrink: 0; color: var(--accent2); }
+.movie-date-trigger__placeholder { color: var(--admin-placeholder); }
+.movie-date-trigger:hover, .movie-date-trigger[aria-expanded='true'] { border-color: var(--accent2); }
+
 .admin-form {
   display: flex;
   flex-direction: column;
