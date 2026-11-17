@@ -15,11 +15,13 @@ DROP TRIGGER IF EXISTS trg_schedules_no_overlap_update;
 DROP TABLE IF EXISTS member_sessions;
 DROP TABLE IF EXISTS reservation_idempotency_keys;
 DROP TABLE IF EXISTS payments;
+DROP TABLE IF EXISTS reservation_seat_history;
 DROP TABLE IF EXISTS reservation_seats;
 DROP TABLE IF EXISTS reservation_details;
 DROP TABLE IF EXISTS reservations;
 DROP TABLE IF EXISTS seats;
 DROP TABLE IF EXISTS schedules;
+DROP TABLE IF EXISTS schedule_settings;
 DROP TABLE IF EXISTS movie_people;
 DROP TABLE IF EXISTS movies;
 DROP TABLE IF EXISTS people;
@@ -192,6 +194,8 @@ CREATE TABLE schedules (
     screen_id   TEXT NOT NULL REFERENCES screens(id) ON DELETE RESTRICT,
     start_at    TEXT NOT NULL,
     end_at      TEXT NOT NULL,
+    status      TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('draft', 'published', 'cancelled')),
+    notes       TEXT NOT NULL DEFAULT '',
     created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     updated_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     CHECK (end_at > start_at),
@@ -199,6 +203,15 @@ CREATE TABLE schedules (
     CHECK (end_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]*'),
     UNIQUE (screen_id, start_at)
 );
+
+-- Bootstrap triggers accept historical seed data. On server startup,
+-- cmd/server/schedule_rules.sql installs the preparation-time-aware triggers.
+CREATE TABLE schedule_settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    preparation_minutes INTEGER NOT NULL DEFAULT 15 CHECK (preparation_minutes BETWEEN 0 AND 240),
+    next_schedule_id INTEGER NOT NULL DEFAULT 0
+);
+INSERT INTO schedule_settings (id) VALUES (1);
 
 CREATE TRIGGER trg_schedules_no_overlap_insert
 BEFORE INSERT ON schedules
@@ -297,6 +310,13 @@ CREATE TABLE reservation_seats (
     created_at             TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     PRIMARY KEY (reservation_detail_id, seat_id),
     UNIQUE (schedule_id, seat_id)
+);
+
+-- 取消・期限切れで割当座席を解放した後も、予約時の座席番号を表示する。
+CREATE TABLE reservation_seat_history (
+    reservation_id  INTEGER NOT NULL REFERENCES reservations(id) ON DELETE CASCADE,
+    seat_code       TEXT    NOT NULL,
+    PRIMARY KEY (reservation_id, seat_code)
 );
 
 -- ============================================================

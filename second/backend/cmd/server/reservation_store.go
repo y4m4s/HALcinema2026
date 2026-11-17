@@ -45,6 +45,7 @@ const (
 
 type reservationStore struct {
 	db              *sql.DB
+	bookingNow      func() time.Time
 	scheduleLocksMu sync.Mutex
 	scheduleLocks   map[int64]*reservationScheduleLock
 }
@@ -99,6 +100,7 @@ type reservationCustomer struct {
 type reservationAvailabilityResponse struct {
 	ScheduleID    string   `json:"scheduleId"`
 	ReservedSeats []string `json:"reservedSeats"`
+	ActiveSeats   []string `json:"activeSeats"`
 }
 
 type scheduleAvailabilityItem struct {
@@ -212,6 +214,7 @@ type resolvedCoupon struct {
 func newReservationStore(db *sql.DB) (*reservationStore, error) {
 	store := &reservationStore{
 		db:            db,
+		bookingNow:    time.Now,
 		scheduleLocks: make(map[int64]*reservationScheduleLock),
 	}
 	if err := store.init(context.Background()); err != nil {
@@ -273,6 +276,12 @@ func (s *reservationStore) init(ctx context.Context) error {
 		return err
 	}
 	if err := s.migrateReservationPriceSnapshot(ctx); err != nil {
+		return err
+	}
+	if err := s.migrateReservationSeatHistory(ctx); err != nil {
+		return err
+	}
+	if _, err := newScheduleStore(s.db); err != nil {
 		return err
 	}
 	return s.expireStaleSeatHolds(ctx, time.Now().UTC().Format(time.RFC3339))
@@ -877,6 +886,26 @@ func (s *reservationStore) Availability(ctx context.Context, req reservationCrea
 		return reservationAvailabilityResponse{}, err
 	}
 
+	// The purchase screen must also exclude seats stopped or removed by admins.
+	activeRows, err := s.db.QueryContext(ctx, `SELECT seat_code FROM seats WHERE screen_id = ? AND is_active = 1 ORDER BY seat_code`, showtime.screenID)
+	if err != nil {
+		return reservationAvailabilityResponse{}, err
+	}
+	activeSeats := []string{}
+	for activeRows.Next() {
+		var code string
+		if err := activeRows.Scan(&code); err != nil {
+			activeRows.Close()
+			return reservationAvailabilityResponse{}, err
+		}
+		activeSeats = append(activeSeats, code)
+	}
+	err = activeRows.Err()
+	activeRows.Close()
+	if err != nil {
+		return reservationAvailabilityResponse{}, err
+	}
+
 	rows, err := s.db.QueryContext(
 		ctx,
 		`SELECT st.seat_code
@@ -913,6 +942,7 @@ func (s *reservationStore) Availability(ctx context.Context, req reservationCrea
 	return reservationAvailabilityResponse{
 		ScheduleID:    strconv.FormatInt(showtime.id, 10),
 		ReservedSeats: reservedSeats,
+		ActiveSeats:   activeSeats,
 	}, nil
 }
 
@@ -942,8 +972,10 @@ func (s *reservationStore) SchedulesAvailability(ctx context.Context) ([]schedul
 		            )) AS reserved
 		   FROM schedules AS sch
 		   JOIN screens AS scr ON scr.id = sch.screen_id
+		  WHERE sch.status = 'published' AND unixepoch(sch.end_at) > unixepoch(?)
 		  ORDER BY sch.start_at, sch.id`,
 		now,
+		s.bookingNow().UTC().Format(time.RFC3339),
 	)
 	if err != nil {
 		return nil, err
@@ -1340,6 +1372,19 @@ func (s *reservationStore) Create(ctx context.Context, req reservationCreateRequ
 		return replayedResponse, nil
 	}
 
+	// Recheck after the idempotency claim acquires SQLite's write lock: an
+	// administrator may have changed/cancelled the showtime during the lookup.
+	var bookable int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM schedules
+		WHERE id = ? AND movie_id = ? AND screen_id = ? AND start_at = ? AND status = 'published'
+		AND unixepoch(end_at) > unixepoch(?)`,
+		showtime.id, showtime.movieID, showtime.screenID, showtime.startAt, s.bookingNow().UTC().Format(time.RFC3339)).Scan(&bookable); err != nil {
+		return reservationCreateResponse{}, err
+	}
+	if bookable != 1 {
+		return reservationCreateResponse{}, errShowtimeNotFound
+	}
+
 	if err := expireStaleSeatHoldsTx(ctx, tx, now); err != nil {
 		return reservationCreateResponse{}, err
 	}
@@ -1446,6 +1491,9 @@ func (s *reservationStore) Create(ctx context.Context, req reservationCreateRequ
 				if isUniqueConstraintError(err) {
 					return reservationCreateResponse{}, errSeatAlreadyReserved
 				}
+				return reservationCreateResponse{}, err
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO reservation_seat_history(reservation_id,seat_code) VALUES(?,?)`, reservationID, seat.code); err != nil {
 				return reservationCreateResponse{}, err
 			}
 		}
@@ -1700,11 +1748,14 @@ func (s *reservationStore) resolveShowtime(ctx context.Context, req reservationC
 		    AND screen_id = ?
 		    AND substr(start_at, 1, 10) = ?
 		    AND substr(start_at, 12, 5) = ?
+		    AND status = 'published'
+		    AND unixepoch(end_at) > unixepoch(?)
 		  LIMIT 1`,
 		movieID,
 		screenID,
 		date,
 		startTime,
+		s.bookingNow().UTC().Format(time.RFC3339),
 	).Scan(&showtime.id, &showtime.movieID, &showtime.screenID, &showtime.startAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return resolvedShowtime{}, errShowtimeNotFound
@@ -1857,6 +1908,13 @@ func couponDiscount(discountPerSeat int, seatCount int, subtotal int) int {
 
 func ensureSeatsAvailable(ctx context.Context, tx *sql.Tx, scheduleID int64, seats []resolvedSeat, now string) error {
 	for _, seat := range seats {
+		var active int
+		if err := tx.QueryRowContext(ctx, `SELECT is_active FROM seats WHERE id = ?`, seat.id).Scan(&active); err != nil {
+			return err
+		}
+		if active != 1 {
+			return errSeatNotFound
+		}
 		var code string
 		err := tx.QueryRowContext(
 			ctx,

@@ -36,6 +36,7 @@ func main() {
 	}
 	salesStore := newSalesStore(memberStore.db)
 	posters := posterStorage{dir: getEnv("POSTER_UPLOAD_DIR", filepath.Join(filepath.Dir(memberDBPath), "uploads", "posters"))}
+	schedules := &scheduleStore{db: memberStore.db} // migrated by newReservationStore
 
 	router.GET("/", func(c *gin.Context) {
 		serveFrontend(c, frontendDist)
@@ -54,10 +55,12 @@ func main() {
 
 		registerMemberRoutes(api, memberStore)
 		registerReservationRoutes(api, reservationStore, memberStore)
+		registerReservationAdminRoutes(api, reservationStore)
 		// TODO: 管理者の認証を入れるまでは、誰でも作品を登録・更新・削除できる。
 		registerMovieAdminRoutes(api, movieStore, posters)
 		// TODO: 管理者の認証を入れるまでは、誰でも売上情報を閲覧できる。
 		registerSalesAdminRoutes(api, salesStore)
+		registerScheduleAdminRoutes(api, schedules)
 	}
 
 	router.Static(strings.TrimSuffix(posterPublicPathPrefix, "/"), posters.dir)

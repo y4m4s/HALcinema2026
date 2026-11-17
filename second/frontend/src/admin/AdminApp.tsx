@@ -7,6 +7,7 @@ import { MovieListPage } from './pages/movies/MovieListPage'
 import { ReservationsPage } from './pages/reservations/ReservationsPage'
 import { SalesPage } from './pages/sales/SalesPage'
 import { SchedulesPage } from './pages/schedules/SchedulesPage'
+import { ScheduleFormPage } from './pages/schedules/ScheduleFormPage'
 import { isAdminPath, matchAdminRoute } from './routes'
 
 export default function AdminApp() {
@@ -44,6 +45,8 @@ export default function AdminApp() {
       {route.name === 'movieNew' && <MovieFormPage key="new" mode="new" />}
       {route.name === 'movieEdit' && <MovieFormPage key={route.movieId} mode="edit" movieId={route.movieId} />}
       {route.name === 'schedules' && <SchedulesPage />}
+      {route.name === 'scheduleNew' && <ScheduleFormPage key="schedule-new" />}
+      {route.name === 'scheduleEdit' && <ScheduleFormPage key={route.scheduleId} scheduleId={route.scheduleId} />}
       {route.name === 'sales' && <SalesPage />}
       {route.name === 'reservations' && <ReservationsPage />}
       {route.name === 'notFound' && (

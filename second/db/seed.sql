@@ -312,7 +312,7 @@ ORDER BY d.show_date, t.screen_id, t.start_clock;
 --   soldout(販売終了)  … 全席を予約済みにする（残席0）
 --   few(残りわずか)    … 定員の約92%を予約済み（残席 約8% ≦ 15%）
 --   ok(余裕あり)       … 定員の約40%を予約済み
--- 占有のみを再現する簡易データのため、1予約=1明細に座席をまとめて紐付ける。
+-- 占有数を維持しつつ、1予約あたり1〜4席に分割する。
 -- status の値は frontend のモック表示 (page-scripts/data.ts) と一致させている。
 -- ============================================================
 -- 占有目標は上映回テンプレートの fill_status（= data.ts の slot.status）を使う。
@@ -326,79 +326,87 @@ SELECT sch.id, t.fill_status
    AND t.screen_id = sch.screen_id
    AND t.start_clock = substr(sch.start_at, 12, 5);
 
--- 1上映回につき1予約。内部IDはスケジュールIDと同じ連番にし、予約番号は生成列で決まる。
-INSERT INTO reservations
-    (id, schedule_id, member_id, customer_name, customer_name_kana,
-     customer_email, customer_tel, status, created_at, updated_at)
-SELECT
-    schedule_id,
-    schedule_id, NULL, 'シード予約', 'しーどよやく',
-    'seed-reservation@example.com', '00000000000',
-    'confirmed', '2026-05-20T10:00:00+09:00', '2026-05-20T10:00:00+09:00'
-FROM _schedule_fill;
-
-INSERT INTO reservation_details (id, reservation_id, ticket_type_id, quantity, unit_price, subtotal)
+-- 予約済み席数は従来の上映回別目標と同じ。席だけを1〜4席単位の予約に分ける。
+-- 10席を 1 / 2 / 3 / 4 席の4組に分け、最後の組は残り席数に合わせる。
+CREATE TEMP TABLE _seed_assignments AS
 WITH target AS (
-    SELECT
-        f.schedule_id,
+    SELECT f.schedule_id, sch.screen_id,
         CASE f.status
             WHEN 'soldout' THEN sc.capacity
-            WHEN 'few'     THEN sc.capacity - CAST(sc.capacity * 0.08 AS INTEGER)
-            ELSE                CAST(sc.capacity * 0.4 AS INTEGER)
+            WHEN 'few' THEN sc.capacity - CAST(sc.capacity * 0.08 AS INTEGER)
+            ELSE CAST(sc.capacity * 0.4 AS INTEGER)
         END AS reserve_count
     FROM _schedule_fill f
     JOIN schedules sch ON sch.id = f.schedule_id
     JOIN (
-        SELECT screen_id, COUNT(*) AS capacity
-          FROM seats
-         WHERE is_active = 1
-         GROUP BY screen_id
+        SELECT screen_id, COUNT(*) AS capacity FROM seats
+        WHERE is_active = 1 GROUP BY screen_id
     ) sc ON sc.screen_id = sch.screen_id
+), ranked AS (
+    SELECT t.schedule_id, t.reserve_count, se.id AS seat_id, se.seat_code,
+        ROW_NUMBER() OVER (PARTITION BY t.schedule_id ORDER BY random()) AS rn
+    FROM target t JOIN seats se ON se.screen_id = t.screen_id AND se.is_active = 1
+), chosen AS (
+    SELECT schedule_id, seat_id, seat_code
+    FROM ranked WHERE rn <= reserve_count
+), ordered AS (
+    SELECT schedule_id, seat_id, seat_code,
+        ROW_NUMBER() OVER (
+            PARTITION BY schedule_id
+            ORDER BY substr(seat_code, 1, 1), CAST(substr(seat_code, 2) AS INTEGER)
+        ) - 1 AS position
+    FROM chosen
 )
-SELECT
-    schedule_id,
-    schedule_id,
-    2,
-    reserve_count,
-    1800,
-    1800 * reserve_count
-FROM target;
+SELECT schedule_id, seat_id, seat_code,
+    (position / 10) * 4 + CASE
+        WHEN position % 10 = 0 THEN 0
+        WHEN position % 10 < 3 THEN 1
+        WHEN position % 10 < 6 THEN 2
+        ELSE 3
+    END AS group_no
+FROM ordered;
+
+CREATE TEMP TABLE _seed_groups AS
+SELECT schedule_id, group_no, seat_count,
+    ROW_NUMBER() OVER (ORDER BY schedule_id, group_no) AS reservation_id
+FROM (
+    SELECT schedule_id, group_no, COUNT(*) AS seat_count
+    FROM _seed_assignments GROUP BY schedule_id, group_no
+);
+
+-- 予約IDは上映回と組番号の順に連番で採番する。
+INSERT INTO reservations
+    (id, schedule_id, member_id, customer_name, customer_name_kana,
+     customer_email, customer_tel, status, surcharge_unit_price, created_at, updated_at)
+SELECT g.reservation_id,
+    g.schedule_id, NULL, 'サンプル予約 ' || printf('%02d', g.group_no + 1),
+    'さんぷるよやく', printf('seed+%d-%d@example.com', g.schedule_id, g.group_no + 1),
+    '00000000000', 'confirmed', st.surcharge,
+    '2026-05-20T10:00:00+09:00', '2026-05-20T10:00:00+09:00'
+FROM _seed_groups g
+JOIN schedules sch ON sch.id = g.schedule_id
+JOIN screens scr ON scr.id = sch.screen_id
+JOIN screen_types st ON st.id = scr.screen_type_id;
+
+-- 一般券は13日のサービスデー価格を適用する。1券につき1席。
+INSERT INTO reservation_details
+    (id, reservation_id, ticket_type_id, quantity, unit_price, subtotal)
+SELECT r.id, r.id, 2, g.seat_count,
+    CASE WHEN substr(sch.start_at, 9, 2) = '13' THEN 1300 ELSE 1800 END,
+    g.seat_count * CASE WHEN substr(sch.start_at, 9, 2) = '13' THEN 1300 ELSE 1800 END
+FROM _seed_groups g
+JOIN reservations r ON r.id = g.reservation_id
+JOIN schedules sch ON sch.id = g.schedule_id;
 
 INSERT INTO reservation_seats (reservation_detail_id, schedule_id, seat_id)
-WITH target AS (
-    SELECT
-        f.schedule_id,
-        sch.screen_id,
-        CASE f.status
-            WHEN 'soldout' THEN st.capacity
-            WHEN 'few'     THEN st.capacity - CAST(st.capacity * 0.08 AS INTEGER)
-            ELSE                CAST(st.capacity * 0.4 AS INTEGER)
-        END AS reserve_count
-    FROM _schedule_fill f
-    JOIN schedules    sch ON sch.id = f.schedule_id
-    JOIN (
-        SELECT screen_id, COUNT(*) AS capacity
-          FROM seats
-         WHERE is_active = 1
-         GROUP BY screen_id
-    ) st ON st.screen_id = sch.screen_id
-),
-ranked AS (
-    -- 座席は random() でシャッフルした順に埋め、頭から連番ではなく散らばるようにする。
-    SELECT
-        t.schedule_id,
-        t.reserve_count,
-        se.id AS seat_id,
-        ROW_NUMBER() OVER (PARTITION BY t.schedule_id ORDER BY random()) AS rn
-    FROM target t
-    JOIN seats se ON se.screen_id = t.screen_id
-)
-SELECT
-    schedule_id,
-    schedule_id,
-    seat_id
-FROM ranked
-WHERE rn <= reserve_count;
+SELECT g.reservation_id, a.schedule_id, a.seat_id
+FROM _seed_assignments a
+JOIN _seed_groups g ON g.schedule_id = a.schedule_id AND g.group_no = a.group_no;
+
+INSERT INTO reservation_seat_history (reservation_id, seat_code)
+SELECT g.reservation_id, a.seat_code
+FROM _seed_assignments a
+JOIN _seed_groups g ON g.schedule_id = a.schedule_id AND g.group_no = a.group_no;
 
 -- 支払いシード (payments)
 -- 売上管理（/admin/sales）の表示確認用。上の予約はすべて確定済みなので、
@@ -410,17 +418,19 @@ INSERT INTO payments
 SELECT
     r.id,
     CASE r.id % 3 WHEN 0 THEN 'PT002' ELSE 'PT001' END,
-    rd.subtotal,
+    rd.subtotal + r.surcharge_unit_price * g.seat_count,
     'paid',
     strftime('%Y-%m-%dT%H:%M:%SZ', sch.start_at, '-' || (r.id % 7 + 1) || ' days', '-' || (r.id % 11) || ' hours'),
     NULL,
     strftime('%Y-%m-%dT%H:%M:%SZ', sch.start_at, '-' || (r.id % 7 + 1) || ' days', '-' || (r.id % 11) || ' hours'),
     strftime('%Y-%m-%dT%H:%M:%SZ', sch.start_at, '-' || (r.id % 7 + 1) || ' days', '-' || (r.id % 11) || ' hours')
-FROM _schedule_fill AS f
-JOIN reservations AS r ON r.id = f.schedule_id
+FROM _seed_groups AS g
+JOIN reservations AS r ON r.id = g.reservation_id
 JOIN reservation_details AS rd ON rd.reservation_id = r.id
 JOIN schedules AS sch ON sch.id = r.schedule_id;
 
+DROP TABLE _seed_groups;
+DROP TABLE _seed_assignments;
 DROP TABLE _schedule_fill;
 DROP TABLE _schedule_dates;
 DROP TABLE _schedule_templates;

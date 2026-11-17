@@ -41,6 +41,37 @@ func openTestSalesEnv(t *testing.T) *salesTestEnv {
 	return &salesTestEnv{t: t, db: members.db, store: newSalesStore(members.db), seatOffset: map[int64]int{}}
 }
 
+func TestSalesSeedPaymentsMatchReservations(t *testing.T) {
+	env := openTestSalesEnv(t)
+	var reservations, invalid int
+	if err := env.db.QueryRow(`SELECT COUNT(*), COALESCE(SUM(CASE WHEN
+		(SELECT COUNT(*) FROM payments p WHERE p.reservation_id = r.id) != 1
+		OR NOT EXISTS (
+			SELECT 1 FROM payments p WHERE p.reservation_id = r.id AND p.status = 'paid'
+			AND p.amount = (
+				SELECT SUM(d.subtotal + r.surcharge_unit_price * d.quantity)
+				FROM reservation_details d WHERE d.reservation_id = r.id
+			) - r.discount_amount
+		)
+		THEN 1 ELSE 0 END), 0) FROM reservations r`).Scan(&reservations, &invalid); err != nil {
+		t.Fatal(err)
+	}
+	if reservations == 0 || invalid != 0 {
+		t.Fatalf("seed payments: reservations = %d, missing, duplicate or incorrect payments = %d", reservations, invalid)
+	}
+
+	var methods, paidDates, nonUTC int
+	if err := env.db.QueryRow(`SELECT COUNT(DISTINCT payment_method_id),
+		COUNT(DISTINCT date(paid_at, '+9 hours')),
+		SUM(CASE WHEN paid_at LIKE '%Z' THEN 0 ELSE 1 END)
+		FROM payments WHERE status = 'paid'`).Scan(&methods, &paidDates, &nonUTC); err != nil {
+		t.Fatal(err)
+	}
+	if methods != 2 || paidDates < 2 || nonUTC != 0 {
+		t.Fatalf("seed payment distribution: methods = %d, paid dates = %d, non-UTC = %d", methods, paidDates, nonUTC)
+	}
+}
+
 func (e *salesTestEnv) exec(query string, args ...any) sql.Result {
 	e.t.Helper()
 	result, err := e.db.Exec(query, args...)

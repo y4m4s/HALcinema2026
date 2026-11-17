@@ -1,0 +1,149 @@
+.admin-main:has(.reservation-workspace) { padding: 32px; gap: 20px; }
+.reservation-workspace { display: grid; gap: 20px; min-width: 0; --reservation-seat-size: 30px; }
+.reservation-workspace button { cursor: pointer; }
+.reservation-workspace button:disabled { cursor: default; }
+
+/* 上映回の選択。カレンダーを開いても下のコンテンツは移動させない。 */
+.reservation-showing-controls { display: grid; grid-template-columns: minmax(200px, .9fr) minmax(0, 1.2fr) minmax(220px, 1fr); align-items: start; gap: 16px; padding: 20px; }
+.reservation-showing-controls label, .reservation-form label { display: flex; flex-direction: column; gap: 8px; min-width: 0; color: var(--text2); font-size: 12px; }
+.reservation-field-label { display: block; margin-bottom: 8px; color: var(--text2); font-size: 12px; }
+.reservation-showing-controls select, .reservation-form input, .reservation-form select, .reservation-date-trigger {
+  box-sizing: border-box; width: 100%; min-width: 0; min-height: 42px; padding: 10px 12px;
+  border: 1px solid var(--border2); border-radius: 6px; background: var(--bg3); color: var(--text); font: inherit; font-size: 13px;
+}
+.reservation-showing-controls select:disabled { opacity: .65; }
+.reservation-control-note { grid-column: 1 / -1; color: var(--text2); font-size: 12px; }
+.reservation-date-picker { position: relative; min-width: 0; }
+.reservation-date-trigger { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; white-space: nowrap; }
+.reservation-date-trigger[aria-expanded='true'] { border-color: var(--accent2); }
+.reservation-calendar { position: absolute; top: calc(100% + 8px); left: 0; z-index: 10; width: min(320px, calc(100vw - 72px)); padding: 16px; border: 1px solid var(--border2); border-radius: 10px; background: var(--bg2); box-shadow: 0 16px 48px rgba(0, 0, 0, .5); }
+.reservation-calendar-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; color: var(--text); font-size: 14px; }
+.reservation-calendar-heading button { width: 32px; height: 32px; border: 1px solid var(--border2); border-radius: 5px; background: var(--bg3); color: var(--text); font-size: 22px; }
+.reservation-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.reservation-weekday { padding: 5px 0; text-align: center; color: var(--text2); font-size: 11px; }
+.reservation-calendar-grid button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; min-height: 42px; padding: 4px 0; border: 1px solid transparent; border-radius: 5px; background: var(--bg3); color: var(--text); font: 13px var(--mono); }
+.reservation-calendar-grid button small { color: var(--text2); font: 10px var(--mono); }
+.reservation-calendar-grid button:disabled { background: transparent; color: var(--text3); }
+.reservation-calendar-grid button:not(:disabled):hover { border-color: var(--accent2); }
+.reservation-calendar-grid button.is-current { border-color: var(--accent2); background: rgba(74, 159, 212, .24); color: #fff; }
+.reservation-calendar-note { margin-top: 12px; color: var(--text2); font-size: 11px; }
+
+/* 座席と予約情報は同じ段に配置し、必要な幅を確保できない場合に縦へ切り替える。 */
+.reservation-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: 20px; min-width: 0; }
+.reservation-map, .reservation-editor { min-width: 0; padding: 20px; }
+.reservation-heading { display: flex; align-items: start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.reservation-heading > div { min-width: 0; }
+.reservation-heading h2 { color: #fff; font-size: 17px; font-weight: 600; line-height: 1.5; }
+.reservation-heading p, .reservation-heading > span { margin-top: 4px; color: var(--text2); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.reservation-heading > button { flex-shrink: 0; }
+.reservation-map-summary { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px 24px; padding: 12px 0; border-block: 1px solid var(--border); }
+.reservation-map-summary > span { color: var(--text2); font-size: 12px; }
+.reservation-map-summary strong { margin-left: 8px; color: #fff; font: 22px var(--mono); }
+.reservation-map-summary > span:first-child strong { color: #a8e7c2; }
+.reservation-map-summary small { margin-left: 4px; font-size: 11px; }
+.reservation-map-help { margin-top: 12px; color: var(--text2); font-size: 12px; line-height: 1.7; }
+.reservation-map-loading { display: grid; place-items: center; min-height: 350px; color: var(--text2); font-size: 13px; }
+.reservation-seatmap-container { container-type: inline-size; width: 100%; min-width: 0; padding: 0 0 12px; }
+.reservation-seatmap { display: grid; width: 100%; gap: 6px; margin-inline: auto; }
+.reservation-screen { display: grid; place-items: center; width: 70%; height: 28px; margin: 20px auto 16px; border: 1px solid var(--border2); border-radius: 50% 50% 0 0 / 40% 40% 0 0; background: linear-gradient(90deg, transparent, rgba(74, 159, 212, .16), transparent); color: var(--accent2); font: 10px var(--mono); letter-spacing: .24em; }
+.reservation-seat-row { display: grid; grid-template-columns: clamp(10px, 2.5cqw, 20px) minmax(0, 1fr) clamp(10px, 2.5cqw, 20px); gap: clamp(2px, .75cqw, 6px); align-items: center; }
+.reservation-seat-row.has-aisle-after { margin-bottom: 16px; }
+.reservation-seat-row-grid { display: grid; min-width: 0; gap: clamp(1px, .5cqw, 4px); }
+.reservation-row-label { color: var(--text2); font: 11px var(--mono); text-align: center; }
+.reservation-workspace .reservation-seat { display: grid; place-items: center; width: var(--reservation-seat-size); height: var(--reservation-seat-size); padding: 0; border: 1px solid #2d394b; border-radius: 6px 6px 3px 3px; background: #0c111b; color: #9ba7b8; font: 11px var(--mono); }
+.reservation-seatmap .reservation-seat { width: 100%; min-width: 0; height: auto; aspect-ratio: 1; font-size: clamp(6px, 1.4cqw, 11px); letter-spacing: -.04em; }
+.reservation-workspace .reservation-seat.is-reserved { border-color: #aa8558; background: #443323; color: #f8d3a3; }
+.reservation-workspace .reservation-seat.is-inactive { border-color: #59606d; background: repeating-linear-gradient(135deg, #262b35 0 4px, #1b2029 4px 8px); color: #aeb6c5; }
+.reservation-workspace .reservation-seat.is-selected { border-color: #9cd5ff; background: #286f9f; color: #fff; box-shadow: 0 0 0 1px #9cd5ff; }
+.reservation-workspace .reservation-seat:hover:not(:disabled) { outline: 1px solid var(--accent2); outline-offset: 2px; }
+.reservation-extra-seats { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; color: var(--text2); font-size: 12px; }
+.reservation-seat-legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); color: var(--text2); font-size: 11px; }
+.reservation-seat-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.reservation-seat-legend i { display: inline-block; width: 12px; height: 12px; border: 1px solid #2d394b; border-radius: 3px; background: #0c111b; }
+.reservation-seat-legend .is-reserved { border-color: #aa8558; background: #443323; }
+.reservation-seat-legend .is-selected { border-color: #9cd5ff; background: #286f9f; }
+.reservation-seat-legend .is-inactive { border-color: #59606d; background: repeating-linear-gradient(135deg, #59606d 0 2px, #1b2029 2px 4px); }
+
+/* 詳細・入力欄。選択してもページ全体の列幅は変えない。 */
+.reservation-editor { position: sticky; top: 20px; max-height: calc(100dvh - 40px); overflow-y: auto; }
+.reservation-editor-empty { display: grid; justify-items: center; gap: 12px; padding: 40px 0; text-align: center; color: var(--text2); }
+.reservation-editor-empty > span { color: var(--accent2); font-size: 32px; }
+.reservation-editor-empty p { font-size: 13px; }
+.reservation-editor-empty small { font-size: 12px; line-height: 1.8; }
+.reservation-details { display: grid; }
+.reservation-details > div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--border); font-size: 12px; line-height: 1.7; }
+.reservation-details dt { color: var(--text2); }
+.reservation-details dd { margin: 0; overflow-wrap: anywhere; color: var(--text); }
+.reservation-note { margin-top: 14px; color: var(--text2); font-size: 12px; line-height: 1.8; }
+.reservation-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+.reservation-actions .admin-btn { padding-inline: 14px; font-size: 12px; }
+.reservation-form, .reservation-form fieldset { display: grid; gap: 16px; min-width: 0; }
+.reservation-form fieldset { margin: 0; padding: 0; border: 0; }
+.reservation-form h3 { color: #fff; font-size: 14px; }
+.reservation-form-grid { display: grid; gap: 12px; }
+.reservation-selection-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--border); color: var(--text); font-size: 13px; }
+.reservation-selection-note small { flex-basis: 100%; color: var(--text2); font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
+.reservation-workspace button.admin-link { padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--accent2); }
+.reservation-workspace button.admin-link:disabled { opacity: .45; text-decoration: none; }
+.reservation-ticket-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.reservation-ticket-heading > span { color: var(--text2); font-size: 11px; white-space: nowrap; }
+.reservation-ticket-list { display: grid; max-height: 290px; overflow-y: auto; scrollbar-gutter: stable; }
+.reservation-ticket-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.reservation-form .reservation-ticket-info { gap: 4px; color: var(--text); font-size: 13px; line-height: 1.6; }
+.reservation-ticket-info small { color: var(--text2); font-size: 11px; line-height: 1.6; }
+.reservation-ticket-row.has-quantity .reservation-ticket-info > span { color: #b7dfff; }
+.reservation-ticket-counter { display: grid; grid-template-columns: 32px 28px 16px 32px; align-items: center; padding: 3px; border: 1px solid var(--border2); border-radius: 8px; background: #0d1420; }
+.reservation-ticket-counter:focus-within { border-color: var(--accent2); }
+.reservation-ticket-counter > button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--border2); border-radius: 5px; background: var(--bg3); color: #e2e9f4; font: 20px var(--sans); line-height: 1; touch-action: manipulation; }
+.reservation-ticket-counter > button:hover:not(:disabled) { border-color: var(--accent2); background: #1e3b54; }
+.reservation-ticket-counter > button:active:not(:disabled) { background: #286f9f; }
+.reservation-ticket-counter > button:disabled { border-color: transparent; background: transparent; color: #4c5b70; }
+.reservation-form .reservation-ticket-counter > input { appearance: textfield; width: 28px; height: 32px; min-height: 0; padding: 0; border: 0; border-radius: 3px; background: transparent; color: #fff; font: 14px var(--mono); text-align: center; }
+.reservation-ticket-counter input::-webkit-inner-spin-button, .reservation-ticket-counter input::-webkit-outer-spin-button { margin: 0; -webkit-appearance: none; }
+.reservation-ticket-counter > span { color: var(--text2); font-size: 11px; text-align: center; }
+.reservation-ticket-summary { color: var(--text2); font-size: 12px; line-height: 1.8; }
+.reservation-ticket-summary strong { color: var(--text); font-weight: 500; }
+
+/* 変更する操作を明示し、保存するまで現在の進行状況を保つ。 */
+.reservation-progress { display: grid; gap: 10px; padding-top: 16px; border-top: 1px solid var(--border); }
+.reservation-progress > p { color: var(--text); font-size: 12px; line-height: 1.8; }
+.reservation-progress .reservation-progress-description, .reservation-progress .reservation-progress-help { color: var(--text2); }
+.reservation-form .reservation-progress-action { flex-direction: row; align-items: start; gap: 10px; padding: 12px; border: 1px solid var(--border2); border-radius: 6px; background: var(--bg3); color: var(--text); line-height: 1.7; cursor: pointer; }
+.reservation-progress-action:has(input:checked) { border-color: var(--accent2); background: rgba(74, 159, 212, .12); }
+.reservation-progress-action input { flex: 0 0 18px; width: 18px; height: 18px; min-height: 0; margin-top: 2px; padding: 0; accent-color: var(--accent2); }
+.reservation-progress .reservation-progress-help { font-size: 11px; }
+
+.reservation-empty { padding: 30px 0; color: var(--text2); font-size: 13px; line-height: 1.8; }
+.reservation-status { display: inline-block; padding: 3px 8px; border-radius: 20px; font-size: 11px; white-space: nowrap; }
+.reservation-status--confirmed, .reservation-status--used { background: rgba(58, 173, 114, .15); color: #7fd8a6; }
+.reservation-status--pending { background: rgba(224, 174, 58, .15); color: #f1d184; }
+.reservation-status--cancelled, .reservation-status--expired { background: rgba(150, 166, 192, .15); color: var(--text2); }
+
+@media (max-width: 1350px) {
+  .reservation-grid { grid-template-columns: minmax(0, 1fr); }
+  .reservation-editor { position: static; max-height: none; overflow: visible; }
+  .reservation-editor.is-idle { display: none; }
+  .reservation-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 950px) {
+  .reservation-showing-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .reservation-showing-controls > label:last-of-type { grid-column: 1 / -1; }
+}
+@media (max-width: 768px) {
+  .admin-main:has(.reservation-workspace) { padding: 24px 16px 40px; }
+}
+@media (max-width: 600px) {
+  .reservation-workspace { gap: 16px; }
+  .reservation-showing-controls { grid-template-columns: minmax(0, 1fr); }
+  .reservation-map, .reservation-editor, .reservation-showing-controls { padding: 16px; }
+  .reservation-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .reservation-date-trigger, .reservation-workspace input, .reservation-workspace select { font-size: 16px; }
+}
+@media (pointer: coarse) {
+  .reservation-workspace { --reservation-seat-size: 44px; }
+  .reservation-calendar-heading button { width: 44px; height: 44px; }
+  .reservation-ticket-counter { grid-template-columns: 44px 32px 16px 44px; }
+  .reservation-ticket-counter > button { width: 44px; height: 44px; }
+  .reservation-form .reservation-ticket-counter > input { width: 32px; height: 44px; font-size: 16px; }
+  .reservation-calendar-grid button { min-height: 44px; }
+}
