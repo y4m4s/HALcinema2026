@@ -183,7 +183,7 @@ func TestMovieAdminRoutes(t *testing.T) {
 	store := openTestMovieStore(t)
 	posters := posterStorage{dir: filepath.Join(t.TempDir(), "posters")}
 	router := gin.New()
-	registerMovieAdminRoutes(router.Group("/api"), store, posters)
+	registerMovieAdminRoutes(router.Group("/api/admin"), store, posters)
 
 	rec := performMovieForm(t, router, http.MethodPost, "/api/admin/movies", validMovieInput(), testPNG)
 	if rec.Code != http.StatusCreated {

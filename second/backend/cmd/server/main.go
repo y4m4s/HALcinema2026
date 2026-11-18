@@ -1,6 +1,9 @@
 package main
 
 import (
+	"context"
+	"flag"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -18,7 +21,9 @@ type healthResponse struct {
 }
 
 func main() {
-	router := gin.Default()
+	initAdmin := flag.Bool("init-admin", false, "create an admin using ADMIN_ID and ADMIN_PASSWORD")
+	resetAdmin := flag.Bool("reset-admin-password", false, "reset an existing admin password and revoke sessions")
+	flag.Parse()
 	frontendDist := getEnv("FRONTEND_DIST", filepath.Join("..", "frontend", "dist"))
 	memberDBPath := getEnv("MEMBER_DB_PATH", defaultMemberDBPath())
 	memberStore, err := openMemberStore(memberDBPath)
@@ -26,6 +31,24 @@ func main() {
 		panic(err)
 	}
 	defer memberStore.Close()
+	auth, err := newAdminAuth(memberStore.db)
+	if err != nil {
+		panic(err)
+	}
+	if *initAdmin || *resetAdmin {
+		if *initAdmin && *resetAdmin {
+			panic("choose one admin provisioning option")
+		}
+		if err := auth.provision(context.Background(), os.Getenv("ADMIN_ID"), os.Getenv("ADMIN_PASSWORD"), *resetAdmin); err != nil {
+			panic(err)
+		}
+		fmt.Println("Admin account updated.")
+		return
+	}
+	router := gin.Default()
+	if err := configureAdminProxies(router); err != nil {
+		panic(err)
+	}
 	reservationStore, err := newReservationStore(memberStore.db)
 	if err != nil {
 		panic(err)
@@ -55,12 +78,7 @@ func main() {
 
 		registerMemberRoutes(api, memberStore)
 		registerReservationRoutes(api, reservationStore, memberStore)
-		registerReservationAdminRoutes(api, reservationStore)
-		// TODO: 管理者の認証を入れるまでは、誰でも作品を登録・更新・削除できる。
-		registerMovieAdminRoutes(api, movieStore, posters)
-		// TODO: 管理者の認証を入れるまでは、誰でも売上情報を閲覧できる。
-		registerSalesAdminRoutes(api, salesStore)
-		registerScheduleAdminRoutes(api, schedules)
+		registerAdminRoutes(api, auth, reservationStore, movieStore, posters, salesStore, schedules)
 	}
 
 	router.Static(strings.TrimSuffix(posterPublicPathPrefix, "/"), posters.dir)
@@ -79,6 +97,16 @@ func main() {
 	if err := router.Run(":" + getEnv("PORT", "8080")); err != nil {
 		panic(err)
 	}
+}
+
+func registerAdminRoutes(api *gin.RouterGroup, auth *adminAuth, reservations *reservationStore, movies *movieStore, posters posterStorage, sales *salesStore, schedules *scheduleStore) {
+	auth.register(api)
+	admin := api.Group("/admin", auth.require)
+	auth.registerProtected(admin)
+	registerReservationAdminRoutes(admin, reservations)
+	registerMovieAdminRoutes(admin, movies, posters)
+	registerSalesAdminRoutes(admin, sales)
+	registerScheduleAdminRoutes(admin, schedules)
 }
 
 func serveFrontend(c *gin.Context, frontendDist string) {

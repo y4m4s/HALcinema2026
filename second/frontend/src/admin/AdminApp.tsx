@@ -1,4 +1,5 @@
 import './admin.css'
+import { AdminAuthBoundary } from './AdminAuthBoundary'
 import { useEffect, useRef, useState } from 'react'
 import { AdminLayout } from './components/AdminLayout'
 import { navigate } from './navigation'
@@ -12,6 +13,10 @@ import { ScheduleFormPage } from './pages/schedules/ScheduleFormPage'
 import { isAdminPath, matchAdminRoute } from './routes'
 
 export default function AdminApp() {
+  return <AdminAuthBoundary><AdminPages /></AdminAuthBoundary>
+}
+
+function AdminPages() {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const [pathname, setPathname] = useState(() => window.location.pathname)
   const route = matchAdminRoute(pathname)

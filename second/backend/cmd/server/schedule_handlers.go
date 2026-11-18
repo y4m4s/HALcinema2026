@@ -11,7 +11,7 @@ import (
 )
 
 func registerScheduleAdminRoutes(api *gin.RouterGroup, store *scheduleStore) {
-	group := api.Group("/admin/schedules")
+	group := api.Group("/schedules")
 	group.GET("", func(c *gin.Context) {
 		list, err := store.List(c.Request.Context(), scheduleFilter{Date: c.Query("date"), ScreenID: c.Query("screenId"), Query: c.Query("q"), Status: c.Query("status"), Order: c.Query("order")})
 		if err != nil {

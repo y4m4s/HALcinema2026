@@ -1,4 +1,5 @@
 import type { AdminMovie, MovieFieldErrors, MovieInput } from './types'
+import { adminFetch } from './auth'
 
 export class AdminApiError extends Error {
   readonly fieldErrors: MovieFieldErrors
@@ -16,7 +17,7 @@ const BASE = '/api/admin/movies'
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
   try {
-    response = await fetch(path, init)
+    response = await adminFetch(path, init)
   } catch {
     throw new AdminApiError('サーバーに接続できませんでした。通信環境を確認してください。')
   }

@@ -123,7 +123,7 @@ func (s *reservationStore) adminReservationSeatCodes(ctx context.Context, id int
 }
 
 func registerReservationAdminRoutes(api *gin.RouterGroup, store *reservationStore) {
-	group := api.Group("/admin/reservations")
+	group := api.Group("/reservations")
 	group.GET("/meta", func(c *gin.Context) {
 		result, err := store.adminMeta(c.Request.Context())
 		if err != nil {
@@ -209,7 +209,7 @@ func registerReservationAdminRoutes(api *gin.RouterGroup, store *reservationStor
 		c.Status(http.StatusNoContent)
 	})
 
-	seats := api.Group("/admin/seats")
+	seats := api.Group("/seats")
 	seats.GET("", func(c *gin.Context) {
 		items, err := store.adminScreenSeats(c.Request.Context(), c.Query("screenId"))
 		if err != nil {
