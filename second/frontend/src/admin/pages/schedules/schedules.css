@@ -103,7 +103,9 @@
 @media (max-width: 900px) { .schedule-filters.schedule-filters--simple { grid-template-columns: 1fr; gap: 16px; } }
 @media (max-width: 420px) { .schedule-range-trigger { gap: 8px; font-size: 11px; } }
 /* Compact two-column editor shared by new and edit pages. */
-.schedule-form.schedule-form--compact { width: 100%; max-width: 900px; align-self: center; }
+.schedule-form.schedule-form--compact,
+.schedule-form-notice { width: 100%; max-width: 900px; align-self: center; }
+.schedule-form-notice { text-align: center; overflow-wrap: anywhere; }
 .schedule-editor { display: grid; grid-template-columns: 224px minmax(0, 1fr); overflow: hidden; }
 .schedule-editor__movie { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; padding: 26px 24px; background: linear-gradient(170deg, #1b3852, #12263c); border-right: 1px solid var(--border); min-width: 0; }
 .schedule-editor__movie > .admin-poster { width: 100%; height: auto; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 8px; box-shadow: 0 12px 28px #0005; }
@@ -165,6 +167,18 @@
 .admin--schedules .admin-main > * { min-width: 0; }
 .timeline-label { width: var(--timeline-label-width, 160px); }
 .timeline-scroll { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+.timeline-scroll { padding-bottom: 10px; }
+.timeline-scroll::-webkit-scrollbar,
+.admin--schedules .admin-table-wrap::-webkit-scrollbar { width: 6px; height: 6px; }
+.timeline-scroll::-webkit-scrollbar-track,
+.admin--schedules .admin-table-wrap::-webkit-scrollbar-track { background: var(--bg); border-radius: 999px; }
+.timeline-scroll::-webkit-scrollbar-thumb,
+.admin--schedules .admin-table-wrap::-webkit-scrollbar-thumb { background: #5a84aa; border-radius: 999px; }
+.timeline-scroll::-webkit-scrollbar-thumb:hover,
+.admin--schedules .admin-table-wrap::-webkit-scrollbar-thumb:hover { background: var(--accent2); }
+@supports not selector(::-webkit-scrollbar) {
+  .timeline-scroll, .admin--schedules .admin-table-wrap { scrollbar-width: thin; scrollbar-color: #5a84aa var(--bg); }
+}
 @media (max-width: 1024px) {
   .admin--schedules { flex-direction: column; }
   .admin--schedules .admin-sidebar { position: static; flex-direction: row; flex-wrap: wrap; align-items: center; width: 100%; height: auto; padding: 16px 20px; gap: 12px 16px; border-right: 0; border-bottom: 1px solid var(--border); }

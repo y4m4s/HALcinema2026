@@ -2,6 +2,12 @@
   margin-left: auto;
 }
 
+.admin-sales-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
 .admin-sales-filters {
   display: flex;
   flex-direction: column;
