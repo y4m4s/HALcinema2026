@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type PropsWithChildren, type ReactNode } from 'react'
 import '../admin.css'
+import { logoutAdmin, useAdminSession } from '../auth'
 
 export type AdminNavKey = 'dashboard' | 'movies' | 'new' | 'schedules' | 'sales' | 'reservations'
 
@@ -21,6 +22,9 @@ type AdminLayoutProps = PropsWithChildren<{
 }>
 
 export function AdminLayout({ active, eyebrow, title, actions, children }: AdminLayoutProps) {
+  const session = useAdminSession()
+  const [logoutError, setLogoutError] = useState('')
+  const [loggingOut, setLoggingOut] = useState(false)
   const sidebarRef = useRef<HTMLElement>(null)
   const measureRef = useRef<HTMLDivElement>(null)
   const toggleRef = useRef<HTMLButtonElement>(null)
@@ -83,11 +87,12 @@ export function AdminLayout({ active, eyebrow, title, actions, children }: Admin
           ))}
         </nav>
         <div className="admin-user">
-          <p className="admin-user__name">管理者：HAL 太郎</p>
-          {/* 認証は未実装のため、今はサイトのトップへ戻るだけ */}
-          <a className="admin-user__logout" href="/">
-            ログアウト
-          </a>
+          <p className="admin-user__name">管理者：{session?.admin.loginId}</p>
+          <button type="button" className="admin-user__logout" disabled={loggingOut} onClick={async () => {
+            setLoggingOut(true); setLogoutError('')
+            try { await logoutAdmin() } catch (error) { setLogoutError(error instanceof Error ? error.message : 'ログアウトに失敗しました。'); setLoggingOut(false) }
+          }}>{loggingOut ? 'ログアウト中…' : 'ログアウト'}</button>
+          {logoutError && <p role="alert">{logoutError}</p>}
         </div>
       </aside>
 

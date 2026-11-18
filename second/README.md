@@ -40,6 +40,38 @@ cd second/backend
 go run ./cmd/dbinit
 ```
 
+## 管理者認証
+
+`/admin` 配下は管理者ログインが必要です。管理者は一般会員とは別の `admin_users`、セッションは `admin_sessions` で管理します。既存DBにはサーバー起動時に管理者用テーブルだけを追加します。既存の会員・予約データは保持されます。
+
+初回は `second/backend` で管理者を作成してください。今回の開発用アカウントは ID `admin`、パスワード `admin` です。
+
+```powershell
+cd second/backend
+$env:ADMIN_ID = 'admin'
+$env:ADMIN_PASSWORD = 'admin'
+go run ./cmd/server -init-admin
+Remove-Item Env:ADMIN_PASSWORD
+Remove-Item Env:ADMIN_ID
+```
+
+通常起動では管理者を自動作成・上書きしません。同じIDを再作成するとエラーになります。DB全体の初期化を実行した場合は管理者も削除されるため、再作成してください。
+
+パスワードを変更する場合は同じ環境変数にIDと新しいパスワードを指定して `go run ./cmd/server -reset-admin-password` を実行します。その管理者の既存セッションもすべて失効します。`admin_users.enabled` を `0` にすると、既存セッションを含めてアクセスを拒否します。
+
+- ログイン画面: `/admin/login`。未ログインで管理ページを開くと移動し、ログイン後は元のページへ戻ります。
+- API: `POST /api/admin/auth/login`、`GET /api/admin/auth/me`、`POST /api/admin/auth/activity`、`POST /api/admin/auth/logout`。それ以外の既存管理APIも共通の認証ミドルウェアで保護します。
+- 認証情報は HttpOnly Cookie で送信します。セッションは無操作30分・最大8時間で失効し、ログアウト時はサーバー側でも失効します。APIレスポンスは `Cache-Control: no-store` です。
+- ダッシュボードの自動更新や認証状態の確認では、無操作期限を延長しません。クリック・キー入力・スクロールなどの実際の操作時だけ、最大1分に1回、CSRF検証付きの `/auth/activity` へ通知します。画面側も期限を監視し、期限到達時やPC復帰時に認証を再確認します。他のタブで延長済みなら継続し、失効していればログイン画面へ戻ります。
+- 更新系APIは `Origin` と `X-CSRF-Token` を検証します。CSRFトークンはログイン・認証確認レスポンスで返し、ブラウザーのメモリー内だけに保持します。
+- ログイン失敗は「利用者IP＋ログインID」ごとに15分間で5回までです。成功時は失敗回数をリセットし、正常ログインだけでは回数制限に達しません。同時リクエストは処理中の枠を予約して制限回避を防ぎます。制限はサーバープロセス内に保持するため、複数インスタンスでは共有ストア等へ移す必要があります。
+- 本番のリバースプロキシ構成では `ADMIN_TRUSTED_PROXIES` に信頼するプロキシのIPまたはCIDRをカンマ区切りで指定し、プロキシで `X-Forwarded-For` を適切に設定してください。指定したプロキシ経由の場合だけ転送元IPを採用するため、利用者同士の制限枠を分離できます。未指定時は転送ヘッダーを信用しません。プロキシ側のレート制限も併用してください。
+- 認証・CSRF検証を通過した管理APIの更新操作は、管理者ID・メソッド・パス・結果・日時を `admin_audit_log` へ記録します。リクエスト本文やパスワードは記録しません。
+
+`npm run dev` は開発用に `ADMIN_ORIGIN=http://localhost:5173`、`ADMIN_COOKIE_SECURE=false`、`ADMIN_TRUSTED_PROXIES=127.0.0.1,::1` を設定します（明示した環境変数を優先）。Viteは利用者IPをバックエンドに転送します。5173番が使用中の場合は別ポートへ移動せずエラーで停止するため、使用中のサーバーを停止してから再起動してください。バックエンドだけをHTTPで起動する場合は、`ADMIN_COOKIE_SECURE=false` を手動で設定してください。
+
+本番はパスワードを変更し、HTTPSで運用してください。`ADMIN_COOKIE_SECURE` は既定で `true` です。TLS終端プロキシを使う場合やフロントエンドのオリジンが異なる場合は、`ADMIN_ORIGIN=https://実際のホスト名` を指定します。未指定時はバックエンドが受け取ったスキーム・Hostと完全一致するOriginだけを許可します。開発・本番ともブラウザーからは画面とAPIを同一オリジンで配信します。
+
 ## 開発
 
 フロントエンドの開発コマンドから、Gin バックエンドも同時に起動します。

@@ -743,7 +743,7 @@ func TestSalesHandlers(t *testing.T) {
 	env.exec(`UPDATE movies SET title = '=HYPERLINK("x")' WHERE id = 'M001'`)
 
 	router := gin.New()
-	registerSalesAdminRoutes(router.Group("/api"), env.store)
+	registerSalesAdminRoutes(router.Group("/api/admin"), env.store)
 	get := func(path string) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))

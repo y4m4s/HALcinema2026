@@ -179,7 +179,7 @@ func TestAdminSeatHistoryMigration(t *testing.T) {
 func TestAdminReservationRoutes(t *testing.T) {
 	store, db := newTestReservationStore(t)
 	router := gin.New()
-	registerReservationAdminRoutes(router.Group("/api"), store)
+	registerReservationAdminRoutes(router.Group("/api/admin"), store)
 	for _, path := range []string{
 		"/api/admin/reservations/meta",
 		"/api/admin/reservations",

@@ -295,7 +295,7 @@ func TestScheduleValidationAndHTTP(t *testing.T) {
 	s := testScheduleStore(t)
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
-	registerScheduleAdminRoutes(router.Group("/api"), s)
+	registerScheduleAdminRoutes(router.Group("/api/admin"), s)
 	call := func(method, path, body string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
 		req := httptest.NewRequest(method, path, bytes.NewBufferString(body))

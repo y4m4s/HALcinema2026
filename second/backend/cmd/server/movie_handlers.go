@@ -51,7 +51,7 @@ func (p posterStorage) remove(url string) {
 }
 
 func registerMovieAdminRoutes(api *gin.RouterGroup, movies *movieStore, posters posterStorage) {
-	group := api.Group("/admin/movies")
+	group := api.Group("/movies")
 
 	group.GET("", func(c *gin.Context) {
 		list, err := movies.List(c.Request.Context())

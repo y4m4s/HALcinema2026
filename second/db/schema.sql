@@ -13,6 +13,9 @@ DROP TRIGGER IF EXISTS trg_schedules_no_overlap_insert;
 DROP TRIGGER IF EXISTS trg_schedules_no_overlap_update;
 
 DROP TABLE IF EXISTS member_sessions;
+DROP TABLE IF EXISTS admin_sessions;
+DROP TABLE IF EXISTS admin_audit_log;
+DROP TABLE IF EXISTS admin_users;
 DROP TABLE IF EXISTS reservation_idempotency_keys;
 DROP TABLE IF EXISTS payments;
 DROP TABLE IF EXISTS reservation_seat_history;
@@ -35,6 +38,32 @@ DROP TABLE IF EXISTS news;
 DROP TABLE IF EXISTS members;
 
 BEGIN;
+
+-- 管理者は CLI (-init-admin) で作成する。seed に平文の認証情報を置かない。
+CREATE TABLE admin_users (
+    id INTEGER PRIMARY KEY,
+    login_id TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL
+);
+CREATE TABLE admin_sessions (
+    token_hash TEXT PRIMARY KEY,
+    admin_id INTEGER NOT NULL REFERENCES admin_users(id) ON DELETE CASCADE,
+    csrf_token TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    last_seen INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+);
+CREATE INDEX idx_admin_sessions_admin ON admin_sessions(admin_id);
+CREATE TABLE admin_audit_log (
+    id INTEGER PRIMARY KEY,
+    admin_id INTEGER NOT NULL,
+    method TEXT NOT NULL,
+    path TEXT NOT NULL,
+    status INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+);
 
 -- ============================================================
 -- members: 会員

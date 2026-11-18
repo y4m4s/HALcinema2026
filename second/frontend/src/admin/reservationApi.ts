@@ -1,3 +1,5 @@
+import { adminFetch } from './auth'
+
 export type ReservationStatus = 'pending' | 'confirmed' | 'cancelled' | 'used' | 'expired'
 
 export type AdminSchedule = {
@@ -65,7 +67,7 @@ const BASE = '/api/admin/reservations'
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
   try {
-    response = await fetch(path, init)
+    response = await adminFetch(path, init)
   } catch {
     throw new Error('サーバーに接続できませんでした。')
   }

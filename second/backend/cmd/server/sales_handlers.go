@@ -14,7 +14,7 @@ import (
 
 // 売上管理API（すべて読み取り専用の GET）。
 func registerSalesAdminRoutes(api *gin.RouterGroup, sales *salesStore) {
-	group := api.Group("/admin/sales")
+	group := api.Group("/sales")
 
 	group.GET("/summary", func(c *gin.Context) {
 		filter, err := parseSalesFilter(c.Request.URL.Query())
