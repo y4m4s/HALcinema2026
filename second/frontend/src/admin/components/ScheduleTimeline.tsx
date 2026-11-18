@@ -29,7 +29,7 @@ export function ScheduleTimeline({ date, items, screens }: { date: string; items
           {items.filter((item) => item.screenId === screen.id).map((item) => <a key={item.id} className={`timeline-show timeline-show--${item.status}`} href={`/admin/schedules/${item.id}/edit`} style={{ left: (minute(item.startAt) - start) * scale, width: Math.max(1, (minute(item.endAt) - minute(item.startAt)) * scale) }} title={`${item.movieTitle} ${jstParts(item.startAt).time}〜${jstParts(item.endAt).time}`}>
             <Poster url={item.moviePosterUrl} title={item.movieTitle} size="sm" />
             <div className="timeline-show__content"><strong>{item.movieTitle}</strong><span>{jstParts(item.startAt).time}〜{jstParts(item.endAt).date !== date ? '翌 ' : ''}{jstParts(item.endAt).time}</span></div>
-            <div className="schedule-show-badges"><ScheduleBadge status={item.displayStatus} /><ScheduleNotesBadge notes={item.notes} /></div>
+            <div className="schedule-show-badges"><ScheduleBadge status={item.displayStatus} /><ScheduleNotesBadge notes={item.notes} compact /></div>
           </a>)}
         </div>
       </div>)}

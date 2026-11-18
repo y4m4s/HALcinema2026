@@ -101,23 +101,6 @@ a {
   }
 }
 
-/* スマホ幅ではバーを隠し、タッチ・キーボードでのスクロールは維持する。 */
-@media (max-width: 768px) {
-  html {
-    scrollbar-gutter: auto;
-  }
-
-  * {
-    scrollbar-width: none;
-  }
-
-  ::-webkit-scrollbar {
-    display: none;
-    width: 0;
-    height: 0;
-  }
-}
-
 .site-header {
   position: fixed;
   top: 0;
