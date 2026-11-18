@@ -2,6 +2,12 @@
   margin-left: auto;
 }
 
+.admin-sales-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
 .admin-sales-filters {
   display: flex;
   flex-direction: column;
@@ -293,7 +299,6 @@
   padding: 0 16px;
   overflow-x: auto;
   border-bottom: 1px solid var(--border);
-  scrollbar-width: thin;
 }
 
 .admin-tab {

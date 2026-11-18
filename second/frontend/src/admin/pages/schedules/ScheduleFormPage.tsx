@@ -117,11 +117,11 @@ export function ScheduleFormPage({ scheduleId }: { scheduleId?: string }) {
   const listPath = `/admin/schedules?date=${encodeURIComponent(input.date)}`
   return <AdminLayout active="schedules" eyebrow={`ADMIN / SCHEDULES / ${scheduleId ? 'EDIT' : 'NEW'}`} title={scheduleId ? '上映回を編集' : '上映回を登録'} actions={<a className="admin-btn admin-btn--secondary" href={listPath}>一覧へ戻る</a>}>
     {loading ? <p className="admin-card admin-state" role="status">読み込み中…</p> : loadError ? <div className="admin-card admin-state" role="alert"><p>{loadError}</p><button className="admin-btn admin-btn--secondary" onClick={() => { setLoadError(''); setLoading(true); setReload((v) => v + 1) }}>再読み込み</button></div> : <>
-      {ended && <p className="admin-alert admin-alert--error" role="alert">終了済みの上映回は編集できません。</p>}
-      {cancelled && <p className="admin-alert" role="status">中止履歴を保持します。備考のみ変更できます。</p>}
-      {Boolean(original?.reservationCount) && <p className="admin-alert" role="status">予約履歴があるため作品・日時・スクリーンは変更できません。中止にする場合は予約者への連絡・返金を別途行ってください。</p>}
-      {movies.length === 0 && <p className="admin-alert">作品がありません。<a className="admin-link" href="/admin/movies/new">映画情報を登録</a>してください。</p>}
-      {error && <p className="admin-alert admin-alert--error" role="alert">{error}</p>}
+      {ended && <p className="admin-alert admin-alert--error schedule-form-notice" role="alert">終了済みの上映回は編集できません。</p>}
+      {cancelled && <p className="admin-alert schedule-form-notice" role="status">中止履歴を保持します。備考のみ変更できます。</p>}
+      {Boolean(original?.reservationCount) && <p className="admin-alert schedule-form-notice" role="status">予約履歴があるため作品・日時・スクリーンは変更できません。中止にする場合は予約者への連絡・返金を別途行ってください。</p>}
+      {movies.length === 0 && <p className="admin-alert schedule-form-notice">作品がありません。<a className="admin-link" href="/admin/movies/new">映画情報を登録</a>してください。</p>}
+      {error && <p className="admin-alert admin-alert--error schedule-form-notice" role="alert">{error}</p>}
       <form className="admin-form schedule-form schedule-form--compact" ref={formRef} onSubmit={(e) => void submit(e)} noValidate aria-busy={saving}>
         <div className="admin-card schedule-editor">
           <aside className="schedule-editor__movie" aria-label="選択中の映画">

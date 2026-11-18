@@ -6,7 +6,8 @@
 }
 .dashboard-overview > * { min-width: 0; }
 .dashboard-overview > .admin-recent, .dashboard-overview > .admin-state { grid-column: 1 / -1; }
-.dashboard-overview > .admin-stat { justify-content: center; }
+.dashboard-overview > .admin-stat { align-items: center; justify-content: center; text-align: center; }
+.dashboard-overview > .admin-stat .admin-stat__label { flex-wrap: wrap; justify-content: center; }
 @media (max-width: 1300px) {
   .dashboard-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

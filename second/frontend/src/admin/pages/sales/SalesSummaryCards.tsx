@@ -46,7 +46,7 @@ export function SalesSummaryCards({ state, onRetry, onSelectPeriod }: SalesSumma
   const summary = state.kind === 'ready' ? state.data : null
   const availablePeriod = summary?.availablePeriod
   return (
-    <section aria-label="売上の集計" aria-busy={state.kind === 'loading'}>
+    <section className="admin-sales-summary" aria-label="売上の集計" aria-busy={state.kind === 'loading'}>
       <div className="admin-stats">
         {CARDS.map((card) => (
           <div key={card.key} className="admin-card admin-stat">
