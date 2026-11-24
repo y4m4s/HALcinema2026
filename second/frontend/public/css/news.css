@@ -63,28 +63,8 @@
 
 .news-list-scroll-area {
   max-height: 480px;
-  overflow-y: scroll;
+  overflow-y: auto;
   padding-right: 8px;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.22) rgba(255, 255, 255, 0.05);
-}
-
-.news-list-scroll-area::-webkit-scrollbar {
-  width: 6px;
-}
-
-.news-list-scroll-area::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 4px;
-}
-
-.news-list-scroll-area::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 4px;
-}
-
-.news-list-scroll-area::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.3);
 }
 
 .news-page .news-list {

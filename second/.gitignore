@@ -5,3 +5,6 @@ backend/server.exe
 backend/server
 halcinema_members.sqlite3*
 .logs/
+
+# 管理画面からアップロードしたポスター画像
+uploads/

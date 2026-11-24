@@ -24,7 +24,7 @@ DBは `db/schema.sql`（テーブル定義）と `db/seed.sql`（初期データ
 
 ```bash
 # macOS / Linux
-./second/db/init.sh
+bash ./second/db/init.sh
 ```
 
 スクリプトは内部で `go run ./cmd/dbinit` を呼び出し、`schema.sql` → `seed.sql` の順に適用します。`schema.sql` は各テーブルを `DROP TABLE IF EXISTS` してから作り直すため、**何度実行しても安全**です（毎回まっさらな初期データ状態に戻るので、DBをリセットしたいときにも使えます）。
@@ -40,9 +40,59 @@ cd second/backend
 go run ./cmd/dbinit
 ```
 
+## 管理者認証
+
+`/admin` 配下は管理者ログインが必要です。管理者は一般会員とは別の `admin_users`、セッションは `admin_sessions` で管理します。既存DBにはサーバー起動時に管理者用テーブルだけを追加します。既存の会員・予約データは保持されます。
+
+初回は `second/backend` で管理者を作成してください。今回の開発用アカウントは ID `admin`、パスワード `admin` です。
+
+```powershell
+cd second/backend
+$env:ADMIN_ID = 'admin'
+$env:ADMIN_PASSWORD = 'admin'
+go run ./cmd/server -init-admin
+Remove-Item Env:ADMIN_PASSWORD
+Remove-Item Env:ADMIN_ID
+```
+
+通常起動では管理者を自動作成・上書きしません。同じIDを再作成するとエラーになります。DB全体の初期化を実行した場合は管理者も削除されるため、再作成してください。
+
+パスワードを変更する場合は同じ環境変数にIDと新しいパスワードを指定して `go run ./cmd/server -reset-admin-password` を実行します。その管理者の既存セッションもすべて失効します。`admin_users.enabled` を `0` にすると、既存セッションを含めてアクセスを拒否します。
+
+- ログイン画面: `/admin/login`。未ログインで管理ページを開くと移動し、ログイン後は元のページへ戻ります。
+- API: `POST /api/admin/auth/login`、`GET /api/admin/auth/me`、`POST /api/admin/auth/activity`、`POST /api/admin/auth/logout`。それ以外の既存管理APIも共通の認証ミドルウェアで保護します。
+- 認証情報は HttpOnly Cookie で送信します。セッションは無操作30分・最大8時間で失効し、ログアウト時はサーバー側でも失効します。APIレスポンスは `Cache-Control: no-store` です。
+- ダッシュボードの自動更新や認証状態の確認では、無操作期限を延長しません。クリック・キー入力・スクロールなどの実際の操作時だけ、最大1分に1回、CSRF検証付きの `/auth/activity` へ通知します。画面側も期限を監視し、期限到達時やPC復帰時に認証を再確認します。他のタブで延長済みなら継続し、失効していればログイン画面へ戻ります。
+- 更新系APIは `Origin` と `X-CSRF-Token` を検証します。CSRFトークンはログイン・認証確認レスポンスで返し、ブラウザーのメモリー内だけに保持します。
+- ログイン失敗は「利用者IP＋ログインID」ごとに15分間で5回までです。成功時は失敗回数をリセットし、正常ログインだけでは回数制限に達しません。同時リクエストは処理中の枠を予約して制限回避を防ぎます。制限はサーバープロセス内に保持するため、複数インスタンスでは共有ストア等へ移す必要があります。
+- 本番のリバースプロキシ構成では `ADMIN_TRUSTED_PROXIES` に信頼するプロキシのIPまたはCIDRをカンマ区切りで指定し、プロキシで `X-Forwarded-For` を適切に設定してください。指定したプロキシ経由の場合だけ転送元IPを採用するため、利用者同士の制限枠を分離できます。未指定時は転送ヘッダーを信用しません。プロキシ側のレート制限も併用してください。
+- 認証・CSRF検証を通過した管理APIの更新操作は、管理者ID・メソッド・パス・結果・日時を `admin_audit_log` へ記録します。リクエスト本文やパスワードは記録しません。
+
+`npm run dev` は開発用に `ADMIN_ORIGIN=http://localhost:5173`、`ADMIN_COOKIE_SECURE=false`、`ADMIN_TRUSTED_PROXIES=127.0.0.1,::1` を設定します（明示した環境変数を優先）。Viteは利用者IPをバックエンドに転送します。5173番が使用中の場合は別ポートへ移動せずエラーで停止するため、使用中のサーバーを停止してから再起動してください。バックエンドだけをHTTPで起動する場合は、`ADMIN_COOKIE_SECURE=false` を手動で設定してください。
+
+本番はパスワードを変更し、HTTPSで運用してください。`ADMIN_COOKIE_SECURE` は既定で `true` です。TLS終端プロキシを使う場合やフロントエンドのオリジンが異なる場合は、`ADMIN_ORIGIN=https://実際のホスト名` を指定します。未指定時はバックエンドが受け取ったスキーム・Hostと完全一致するOriginだけを許可します。開発・本番ともブラウザーからは画面とAPIを同一オリジンで配信します。
+
 ## 開発
 
 フロントエンドの開発コマンドから、Gin バックエンドも同時に起動します。
+
+### macOS（ターミナル）
+
+Node.js（npm）と Go を用意し、リポジトリのルートから実行します。
+
+```bash
+# 初回のみ：DB とフロントエンドの依存パッケージを準備
+bash ./second/db/init.sh
+cd second/frontend
+npm ci
+
+# サーバーを起動
+npm run dev
+```
+
+2回目以降は `second/frontend` で `npm run dev` を実行します。既存の DB を初期化し直すと登録データが消えるため、初期化スクリプトは通常の起動時には実行しません。
+
+### Windows（PowerShell）
 
 ```powershell
 cd second/frontend
@@ -58,6 +108,37 @@ npm.cmd run dev
 - `http://localhost:5173/schedule`
 - `http://localhost:5173/theater`
 - `http://localhost:5173/detail?id=1`
+
+管理画面は次の URL です。
+
+- `http://localhost:5173/admin` - ダッシュボード
+- 映画情報管理
+  - `http://localhost:5173/admin/movies` - 映画一覧
+  - `http://localhost:5173/admin/movies/new` - 新規映画登録
+  - `http://localhost:5173/admin/movies/M001/edit` - 映画の編集（`M001` は作品ID）
+- `http://localhost:5173/admin/schedules` - 上映スケジュール一覧（日付・スクリーン・作品名・公開状態で検索）
+- `http://localhost:5173/admin/schedules/new` - 上映回登録
+- `http://localhost:5173/admin/schedules/157/edit` - 上映回編集（`157` は上映回ID）
+- `http://localhost:5173/admin/sales` - 売上管理（期間・集計基準・映画で絞り込み、映画別/上映回別/券種別/支払い方法別/割引の内訳、明細、CSV出力。条件は URL のクエリに保存される）
+- `http://localhost:5173/admin/reservations` - 上映回の座席状況、座席図からの予約詳細確認、予約の登録・編集・取消
+
+管理画面のページは `frontend/src/admin/pages/` に機能ごとのフォルダで置いています（`movies/`・`schedules/`・`sales/`・`reservations/`）。URL は `frontend/src/admin/routes.ts`、表示するページは `frontend/src/admin/AdminApp.tsx`、サイドバーのメニューは `frontend/src/admin/components/AdminLayout.tsx` で設定します。
+
+管理画面の共通CSSは `frontend/src/admin/admin.css` を入口に、`styles/` のレイアウト・共通部品・フォーム・テーブルへ分割しています。機能固有のCSSは各ページの隣（`DashboardPage.css`、`movies/movies.css`、`schedules/schedules.css`、`sales/sales.css`、`reservations/reservations.css`）に置き、その機能から読み込みます。共用カレンダーと「今日の売上」カードは、それぞれ `ScheduleWeekPicker.css`・`SalesTodayCard.css` で管理します。
+
+売上管理はDBの支払い済み決済（`payments.status = 'paid'`）を集計します。初期表示の期間は日本時間の今月です。この期間に売上がない場合は、選択中の映画・上映回と集計基準に合わせて、実際に売上がある期間と「最新の売上月を表示」ボタンを表示します。過去のシードデータを確認するためにDBを初期化し直す必要はありません。
+
+売上の期間は開始日・終了日のカレンダーで選ぶか、`20261101`・`2026/11/01` のように入力し、「適用」または Enter で反映します。
+
+11月・12月の上映スケジュールは `db/seed-schedules-2026.sql` で全8スクリーンに午前・午後・夕方の枠を追加します。映画の上映時間と設定済みの準備時間を確認し、既存の上映と重なる候補は追加しません。通常の初期化にも含まれます。既存DBへ上映回だけを追加する場合は、`second/backend` で `go run ./cmd/dbinit -schedules-only` を実行してください。予約・決済は変更せず、再実行しても重複しません。
+
+通常のDB初期化では `db/seed-sales-2026.sql` も読み込み、2026年11月・12月の日別売上、複数の映画・券種・支払方法、クーポン・追加料金・13日のサービスデーと、売上対象外の期限切れ・決済失敗のサンプルを追加します。**既存DBのデータを残して追加する場合**は、`second/backend` で `go run ./cmd/dbinit -sales-only` を実行してください。再実行しても重複しません。既存の上映回と準備時間を含めて重なるサンプル上映回は追加しません。
+
+管理画面からアップロードしたポスター画像は `second/uploads/posters/` に保存されます（Git 管理対象外）。保存先は環境変数 `POSTER_UPLOAD_DIR` で変更できます。管理者の認証はまだ実装していません。
+
+座席/予約管理の取消は履歴を残したまま座席を解放します。支払済み予約の返金は自動実行されません。管理者認証が未実装のため、個人情報を含む管理APIを外部公開しないでください。
+
+上映管理の追加列・設定・重複防止トリガーはバックエンド起動時に自動移行します。既存DBへの導入時に `db/init.ps1` / `db/init.sh` を実行する必要はありません（初期化スクリプトは既存データを削除します）。準備時間は `schedule_settings.preparation_minutes` で管理し、初期値は15分です。設計・API・検証結果・既存データの扱いは [上映スケジュール管理 実装報告](docs/schedule-management.md) を参照してください。
 
 `npm.cmd run build` 後は、Gin からビルド済みの React アプリを配信できます。
 

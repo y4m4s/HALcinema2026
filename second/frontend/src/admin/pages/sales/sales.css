@@ -1,0 +1,688 @@
+.admin-sales-detail .admin-dialog__actions {
+  margin-left: auto;
+}
+
+.admin-sales-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.admin-sales-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 24px;
+}
+
+/* 期間（広め）・集計基準・映画の3列 */
+.admin-sales-filters__grid {
+  display: grid;
+  grid-template-columns: minmax(360px, 1.8fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px 28px;
+  align-items: start;
+}
+
+.admin-sales-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.admin-sales-field__label {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.6px;
+  color: var(--text2);
+}
+
+.admin-sales-field__period {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ボタン群を列の幅いっぱいに均等に広げる */
+.admin-filter--fill {
+  width: 100%;
+}
+
+.admin-filter--fill .admin-filter__item {
+  flex: 1 1 0;
+  justify-content: center;
+}
+
+.admin-date-range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.admin-date-range__field {
+  min-width: 0;
+}
+
+.admin-date-range__label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 11px;
+  color: var(--text2);
+}
+
+.admin-date-range__control {
+  position: relative;
+}
+
+.admin-date-range__input {
+  width: 100%;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-right: 38px;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-date-range__calendar {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  bottom: 1px;
+  width: 34px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  color: var(--accent2);
+  cursor: pointer;
+}
+
+.admin-date-range__calendar:hover {
+  background: var(--admin-active);
+}
+
+.admin-date-range__apply {
+  min-height: 38px;
+  white-space: nowrap;
+}
+
+.admin-date-range__input[aria-invalid='true'] {
+  border-color: var(--admin-danger);
+}
+
+.admin-date-range__error {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 480px) {
+  .admin-date-range {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .admin-date-range__field {
+    grid-column: 1;
+  }
+
+  .admin-date-range__apply {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}
+
+.admin-sales-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.admin-sales-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--accent2);
+  border-radius: 999px;
+  background: var(--admin-active);
+  font-size: 13px;
+  color: #fff;
+}
+
+.admin-sales-chip__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--text2);
+}
+
+.admin-sales-chip__remove:hover {
+  background: var(--bg4);
+  color: #fff;
+}
+
+.admin-sales-chips__clear {
+  border: 0;
+  background: none;
+  font-size: 13px;
+}
+
+.admin-sales-note {
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--text2);
+}
+
+.admin-sales-note--table {
+  padding: 12px 24px 18px;
+  border-top: 1px solid var(--border);
+}
+
+.admin-sales-panel {
+  overflow: hidden;
+  contain: inline-size;
+}
+
+.admin-sales-table-scroll, .admin-tabs {
+  max-width: 100%;
+  contain: layout paint;
+}
+
+.admin-sales-panel__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.admin-sales-panel__title {
+  font-size: 16px;
+  font-weight: 500;
+  color: #fff;
+}
+
+.admin-sales-panel__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 16px;
+  min-width: 0;
+}
+
+.admin-sales-panel__period {
+  color: var(--text2);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.admin-sales-panel__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-sales-chart {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  margin: 0;
+  padding: 24px;
+}
+
+.admin-sales-chart__scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 200px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text2);
+  text-align: right;
+}
+
+.admin-sales-chart__plot {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.admin-sales-chart__bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 200px;
+  border-bottom: 1px solid var(--border2);
+  background: repeating-linear-gradient(to top, transparent 0 99px, var(--border) 99px 100px);
+}
+
+.admin-sales-chart__bar {
+  flex: 1 1 0;
+  min-width: 1px;
+  border-radius: 3px 3px 0 0;
+  background: var(--accent2);
+}
+
+.admin-sales-chart__bar:hover {
+  background: #7cc2ee;
+}
+
+.admin-sales-chart__axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text2);
+}
+
+.admin-sales-chart__axis span:empty {
+  display: none;
+}
+
+.admin-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 16px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+}
+
+.admin-tab {
+  flex-shrink: 0;
+  padding: 14px 14px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  font-family: var(--sans);
+  font-size: 14px;
+  color: var(--text2);
+  white-space: nowrap;
+}
+
+.admin-tab:hover {
+  color: #fff;
+}
+
+.admin-tab[aria-selected='true'] {
+  border-bottom-color: var(--accent2);
+  font-weight: 500;
+  color: #fff;
+}
+
+.admin-sales-tabpanel {
+  min-height: 160px;
+}
+
+.admin-sales-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.admin-sales-table-scroll {
+  overflow-x: auto;
+}
+
+.admin-sales-table-scroll--tall {
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.admin-meter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-meter__track {
+  flex: 1;
+  min-width: 48px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--bg4);
+}
+
+.admin-meter__fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent2);
+}
+
+.admin-meter__value {
+  width: 48px;
+  font-family: var(--mono);
+  font-size: 12px;
+  text-align: right;
+}
+
+.admin-meter__note {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text2);
+}
+
+.admin-sales-kind {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid var(--border2);
+  border-radius: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.admin-sales-kind--coupon {
+  border-color: rgba(255, 107, 91, 0.6);
+  color: var(--admin-danger);
+}
+
+.admin-sales-kind--surcharge {
+  border-color: rgba(58, 173, 114, 0.6);
+  color: #7fd8a6;
+}
+
+.admin-sales-pagination {
+  padding: 16px 24px;
+  border-top: 1px solid var(--border);
+}
+
+.admin-page-gap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  color: var(--text2);
+}
+
+.admin-sales-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.admin-sales-detail__list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+  margin: 0;
+}
+
+.admin-sales-detail__list dt {
+  font-size: 12px;
+  color: var(--text2);
+}
+
+.admin-sales-detail__list dd {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+
+.admin-sales-detail__full {
+  grid-column: 1 / -1;
+}
+
+.admin-sales-detail__toggle {
+  border: 0;
+  background: none;
+  font-size: 13px;
+}
+
+.admin-sales-detail__caption {
+  padding-bottom: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text2);
+  text-align: left;
+}
+
+.admin-sales-detail__table {
+  min-width: 0;
+}
+
+.admin-sales-detail__table th:first-child,
+.admin-sales-detail__table td:first-child {
+  padding-left: 12px;
+}
+
+.admin-sales-detail__table th:last-child,
+.admin-sales-detail__table td:last-child {
+  padding-right: 12px;
+}
+
+.admin-sales-detail__payments {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-sales-detail__payments li {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1.6fr 1fr;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+/* 画面右下に固定するCSV出力ボタン。最後の行が隠れないよう、ページ下部に余白を取る。 */
+.admin-main:has(.admin-fab) {
+  padding-bottom: 104px;
+}
+
+.admin-fab {
+  position: fixed;
+  right: 32px;
+  bottom: 32px;
+  z-index: 20;
+  gap: 8px;
+  padding: 14px 22px;
+  border-radius: 999px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+.admin-fab:hover {
+  transform: translateY(-1px);
+}
+
+/* ダウンロードを表す矢印（線で描く） */
+.admin-fab__icon {
+  position: relative;
+  width: 12px;
+  height: 14px;
+  border-bottom: 2px solid currentColor;
+}
+
+.admin-fab__icon::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 5px;
+  width: 2px;
+  height: 9px;
+  background: currentColor;
+}
+
+.admin-fab__icon::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 2px;
+  width: 6px;
+  height: 6px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-fab:hover {
+    transform: none;
+  }
+}
+
+.admin-movie-picker__tools {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-movie-picker__search {
+  width: 100%;
+}
+
+.admin-movie-picker__filter {
+  overflow-x: auto;
+}
+
+.admin-movie-picker__list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: min(420px, 50vh);
+  margin-top: 16px;
+  overflow-y: auto;
+}
+
+.admin-movie-picker__item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: none;
+  font-family: var(--sans);
+  color: var(--text);
+  text-align: left;
+}
+
+.admin-movie-picker__item:hover {
+  border-color: var(--accent2);
+}
+
+.admin-movie-picker__item[aria-pressed='true'] {
+  border-color: var(--accent2);
+  background: var(--admin-active);
+}
+
+.admin-movie-picker__item--all {
+  justify-content: space-between;
+}
+
+.admin-movie-picker__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.admin-movie-picker__name {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  color: #fff;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-movie-picker__sub {
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-sales-filters__movie {
+  width: 100%;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+@media (max-width: 1200px) {
+  /* 期間を1行目に広く取り、集計基準と映画を2行目に並べる */
+  .admin-sales-filters__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-sales-field--period {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 768px) {
+  .admin-sales-filters__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-sales-filters {
+    padding: 16px;
+  }
+
+  .admin-fab {
+    right: 16px;
+    bottom: 16px;
+    padding: 12px 18px;
+  }
+
+  .admin-main:has(.admin-fab) {
+    padding-bottom: 88px;
+  }
+
+  .admin-sales-panel__header,
+  .admin-sales-search {
+    padding: 14px 16px;
+  }
+
+  .admin-sales-search .admin-search {
+    flex: 1;
+    width: auto;
+  }
+
+  .admin-sales-chart {
+    padding: 16px;
+  }
+
+  .admin-sales-note--table,
+  .admin-sales-pagination {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .admin-sales-detail__list {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-sales-detail__payments li {
+    grid-template-columns: 1fr 1fr;
+  }
+}

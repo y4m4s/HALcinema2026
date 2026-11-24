@@ -11,7 +11,7 @@ let shuttingDown = false
 function start(name, command, args, cwd) {
   const child = spawn(command, args, {
     cwd,
-    env: process.env,
+    env: { ADMIN_ORIGIN: 'http://localhost:5173', ADMIN_COOKIE_SECURE: 'false', ADMIN_TRUSTED_PROXIES: '127.0.0.1,::1', ...process.env },
     stdio: 'inherit',
     windowsHide: true,
     detached: !isWindows,

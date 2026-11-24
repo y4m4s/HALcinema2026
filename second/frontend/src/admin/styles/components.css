@@ -1,0 +1,499 @@
+/* ---------- ボタン・リンク ---------- */
+.admin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 20px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: normal;
+  white-space: nowrap;
+  transition: background-color 0.15s, border-color 0.15s, opacity 0.15s;
+}
+
+.admin-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.admin-btn--primary {
+  background: var(--accent);
+  color: #fff;
+}
+
+.admin-btn--primary:hover:not(:disabled) {
+  background: #3578b3;
+}
+
+.admin-btn--secondary {
+  border-color: var(--border2);
+  color: var(--text);
+}
+
+.admin-btn--secondary:hover:not(:disabled) {
+  background: rgba(45, 100, 160, 0.18);
+}
+
+.admin-btn--danger {
+  border-color: rgba(192, 57, 43, 0.7);
+  color: var(--admin-danger);
+}
+
+.admin-btn--danger:hover:not(:disabled) {
+  background: rgba(192, 57, 43, 0.15);
+}
+
+.admin-btn--sm {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+.admin-link {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent2);
+}
+
+.admin-link:hover {
+  text-decoration: underline;
+}
+
+.admin-text-danger {
+  border: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--admin-danger);
+}
+
+.admin-text-danger:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.admin-text-danger:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* ---------- 状態・メッセージ ---------- */
+.admin-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 48px 24px;
+  font-size: 14px;
+  color: var(--text2);
+  text-align: center;
+}
+
+.admin-state--inline {
+  padding: 32px 0;
+}
+
+.admin-alert {
+  padding: 12px 16px;
+  border: 1px solid;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.admin-alert--success {
+  border-color: rgba(58, 173, 114, 0.5);
+  background: rgba(58, 173, 114, 0.12);
+  color: #7fd8a6;
+}
+
+.admin-alert--error {
+  border-color: rgba(192, 57, 43, 0.7);
+  background: rgba(192, 57, 43, 0.12);
+  color: var(--admin-danger);
+}
+
+.admin-skeleton {
+  display: inline-block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--bg3), var(--bg4), var(--bg3));
+  background-size: 200% 100%;
+  animation: admin-shimmer 1.2s linear infinite;
+}
+
+.admin-skeleton--num {
+  width: 48px;
+  height: 44px;
+}
+
+@keyframes admin-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-skeleton {
+    animation: none;
+  }
+}
+
+/* ---------- バッジ・ポスター ---------- */
+.admin-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: normal;
+  white-space: nowrap;
+}
+
+.admin-badge__dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.admin-badge--now {
+  background: rgba(58, 173, 114, 0.15);
+  color: var(--admin-green);
+}
+
+.admin-badge--coming {
+  background: rgba(74, 159, 212, 0.15);
+  color: var(--accent2);
+}
+
+.admin-badge--ended {
+  background: rgba(150, 166, 192, 0.15);
+  color: var(--text2);
+}
+
+.admin-poster {
+  display: block;
+  flex-shrink: 0;
+  border: 1px solid var(--border2);
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.admin-poster--sm {
+  width: 32px;
+  height: 44px;
+}
+
+.admin-poster--md {
+  width: 40px;
+  height: 56px;
+}
+
+.admin-poster--empty {
+  background: linear-gradient(to bottom, var(--accent), var(--bg));
+}
+
+/* ---------- 集計カード（ダッシュボード・売上で共用） ---------- */
+.admin-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.admin-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+}
+
+.admin-stat__label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-stat__dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.admin-stat__dot--now {
+  background: var(--admin-green);
+}
+
+.admin-stat__dot--coming {
+  background: var(--accent2);
+}
+
+.admin-stat__dot--ended {
+  background: var(--text2);
+}
+
+.admin-stat__ja {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.admin-stat__en {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  color: var(--text2);
+}
+
+.admin-stat__value {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-height: 57px;
+}
+
+.admin-stat__num {
+  font-family: var(--mono);
+  font-size: 44px;
+  font-weight: 500;
+  line-height: normal;
+  color: #fff;
+}
+
+.admin-stat__unit {
+  font-size: 14px;
+  color: var(--text2);
+}
+
+.admin-recent__title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff;
+}
+
+/* ---------- 検索・絞り込み ---------- */
+.admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.admin-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 360px;
+  max-width: 100%;
+  padding: 0 14px;
+  background: var(--bg2);
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+}
+
+.admin-search:focus-within {
+  border-color: var(--accent2);
+}
+
+.admin-search__icon {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--text2);
+  border-radius: 50%;
+}
+
+.admin-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  font-family: var(--sans);
+  font-size: 14px;
+  color: #fff;
+  outline: none;
+}
+
+.admin-search input::placeholder {
+  color: var(--text2);
+}
+
+.admin-filter {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.admin-filter__item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-size: 13px;
+  line-height: normal;
+  color: var(--text2);
+  white-space: nowrap;
+}
+
+.admin-filter__item:hover {
+  color: #fff;
+}
+
+.admin-filter__item[aria-pressed='true'] {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 500;
+}
+
+.admin-filter__count {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+/* ---------- モーダル ---------- */
+.admin-dialog {
+  width: min(520px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border2);
+  border-radius: 12px;
+  background: var(--bg2);
+  color: var(--text);
+  font-family: var(--sans);
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+}
+
+.admin-dialog::backdrop {
+  background: rgba(5, 12, 24, 0.7);
+}
+
+.admin-dialog__body {
+  padding: 28px;
+}
+
+.admin-dialog__title {
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.admin-dialog__hint {
+  margin: 6px 0 20px;
+  font-size: 12px;
+  color: var(--text2);
+}
+
+.admin-dialog__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.admin-dialog__count {
+  font-size: 13px;
+  color: var(--text2);
+}
+
+.admin-dialog__actions {
+  display: flex;
+  gap: 12px;
+}
+
+@media (max-width: 768px) {
+
+  .admin-stats {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .admin-stat {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+  }
+
+  .admin-stat__value {
+    min-height: 0;
+  }
+
+  .admin-stat__num {
+    font-size: 32px;
+  }
+
+  .admin-search {
+    width: 100%;
+  }
+
+  .admin-filter {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .admin-filter__item {
+    flex: 1 0 auto;
+    justify-content: center;
+    padding: 6px 10px;
+  }
+
+  .admin-dialog__body {
+    padding: 20px;
+  }
+
+}
+
+/* ---------- 集計カードの補助表示 ---------- */
+.admin-stat__num--compact {
+  font-size: 30px;
+  overflow-wrap: anywhere;
+}
+
+.admin-stat__delta {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text2);
+}
+
+.admin-stat__delta--up {
+  color: #7fd8a6;
+}
+
+.admin-stat__delta--down {
+  color: var(--admin-danger);
+}
+
+.admin-skeleton--wide {
+  width: 140px;
+  height: 36px;
+}
+
+.admin-dialog--wide {
+  width: min(640px, calc(100% - 32px));
+}
+
+@media (max-width: 768px) {
+
+  .admin-stat__num--compact {
+    font-size: 22px;
+  }
+}

@@ -1,6 +1,9 @@
 package main
 
 import (
+	"context"
+	"flag"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -18,7 +21,9 @@ type healthResponse struct {
 }
 
 func main() {
-	router := gin.Default()
+	initAdmin := flag.Bool("init-admin", false, "create an admin using ADMIN_ID and ADMIN_PASSWORD")
+	resetAdmin := flag.Bool("reset-admin-password", false, "reset an existing admin password and revoke sessions")
+	flag.Parse()
 	frontendDist := getEnv("FRONTEND_DIST", filepath.Join("..", "frontend", "dist"))
 	memberDBPath := getEnv("MEMBER_DB_PATH", defaultMemberDBPath())
 	memberStore, err := openMemberStore(memberDBPath)
@@ -26,10 +31,35 @@ func main() {
 		panic(err)
 	}
 	defer memberStore.Close()
+	auth, err := newAdminAuth(memberStore.db)
+	if err != nil {
+		panic(err)
+	}
+	if *initAdmin || *resetAdmin {
+		if *initAdmin && *resetAdmin {
+			panic("choose one admin provisioning option")
+		}
+		if err := auth.provision(context.Background(), os.Getenv("ADMIN_ID"), os.Getenv("ADMIN_PASSWORD"), *resetAdmin); err != nil {
+			panic(err)
+		}
+		fmt.Println("Admin account updated.")
+		return
+	}
+	router := gin.Default()
+	if err := configureAdminProxies(router); err != nil {
+		panic(err)
+	}
 	reservationStore, err := newReservationStore(memberStore.db)
 	if err != nil {
 		panic(err)
 	}
+	movieStore, err := newMovieStore(memberStore.db)
+	if err != nil {
+		panic(err)
+	}
+	salesStore := newSalesStore(memberStore.db)
+	posters := posterStorage{dir: getEnv("POSTER_UPLOAD_DIR", filepath.Join(filepath.Dir(memberDBPath), "uploads", "posters"))}
+	schedules := &scheduleStore{db: memberStore.db} // migrated by newReservationStore
 
 	router.GET("/", func(c *gin.Context) {
 		serveFrontend(c, frontendDist)
@@ -48,7 +78,10 @@ func main() {
 
 		registerMemberRoutes(api, memberStore)
 		registerReservationRoutes(api, reservationStore, memberStore)
+		registerAdminRoutes(api, auth, reservationStore, movieStore, posters, salesStore, schedules)
 	}
+
+	router.Static(strings.TrimSuffix(posterPublicPathPrefix, "/"), posters.dir)
 
 	router.Static("/assets", filepath.Join(frontendDist, "assets"))
 	router.Static("/css", filepath.Join(frontendDist, "css"))
@@ -64,6 +97,16 @@ func main() {
 	if err := router.Run(":" + getEnv("PORT", "8080")); err != nil {
 		panic(err)
 	}
+}
+
+func registerAdminRoutes(api *gin.RouterGroup, auth *adminAuth, reservations *reservationStore, movies *movieStore, posters posterStorage, sales *salesStore, schedules *scheduleStore) {
+	auth.register(api)
+	admin := api.Group("/admin", auth.require)
+	auth.registerProtected(admin)
+	registerReservationAdminRoutes(admin, reservations)
+	registerMovieAdminRoutes(admin, movies, posters)
+	registerSalesAdminRoutes(admin, sales)
+	registerScheduleAdminRoutes(admin, schedules)
 }
 
 func serveFrontend(c *gin.Context, frontendDist string) {
