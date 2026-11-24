@@ -7,29 +7,86 @@
 .today-operations dd { font: 28px var(--mono); margin-top: 8px; }
 .today-operations small { font: 12px var(--sans); margin-left: 6px; color: var(--text2); }
 .today-operations ul { padding: 0; margin: 0 0 20px; list-style: none; }
-.today-operations li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 14px; align-items: center; padding: 16px 0; border-top: 1px solid var(--border); font-size: 12px; }
-.today-operations li > div { display: flex; flex-wrap: wrap; gap: 8px 14px; min-width: 0; overflow-wrap: anywhere; }
+.today-operations li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 16px 0; border-top: 1px solid var(--border); font-size: 12px; }
+.today-operations li > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; min-width: 0; overflow-wrap: anywhere; }
 .today-operations li > div span { color: var(--text2); }
-@media (max-width: 900px) { .today-operations li, .today-operations__totals { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.today-operations time { font-family: var(--mono); }
+@media (max-width: 900px) { .today-operations__totals { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 480px) { .today-operations { padding: 16px; } }
 
-.today-operations__section-title { margin: 12px 0 8px; font-size: 12px; font-weight: 500; color: var(--text2); }
-.today-operations .today-operations__preview { margin-bottom: 16px; }
-.today-operations .today-operations__preview li { grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 8px 14px; padding: 10px 0; }
+/* 作品名（一覧ではリンク） */
 .today-operations__title { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .today-operations__title:hover { color: var(--accent2); }
-.today-operations__preview time { font-family: var(--mono); }
+.today-operations__list .today-operations__title { font-weight: 500; white-space: normal; }
+
+/* 状態バッジ（配色は layout.css の --admin-tone-* を使う） */
+/* 横幅は最長の「まもなく開始」に合わせて統一し、ラベルは中央に置く */
+.today-operations__badge { justify-self: start; justify-content: center; box-sizing: border-box; min-width: 8.75em; }
+.today-operations__badge--now { color: var(--admin-tone-green-fg); background: var(--admin-tone-green-bg); }
+.today-operations__badge--soon { color: var(--admin-tone-amber-fg); background: var(--admin-tone-amber-bg); }
+.today-operations__badge--scheduled { color: var(--text2); background: transparent; box-shadow: inset 0 0 0 1px var(--border2); }
+.today-operations__badge--ended { color: var(--admin-tone-gray-fg); background: var(--admin-tone-gray-bg); }
+.today-operations__badge--cancelled { color: var(--admin-tone-red-fg); background: var(--admin-tone-red-bg); }
+.today-operations__badge--draft { color: var(--admin-tone-blue-fg); background: var(--admin-tone-blue-bg); }
+.today-operations li.is-ended, .today-operations li.is-ended .today-operations__title { color: var(--text2); }
+.today-operations li.is-ended .today-operations__title:hover { color: var(--accent2); }
+
+/* 予約・残席・販売率 */
+/* 予約・残席・販売率はそれぞれ行のグリッドの列として並べる（包む要素は箱を作らない） */
+.today-operations__booking, .today-operations__seats { display: contents; }
+/* 作品名と状態を先に目に入れるため、予約状況は控えめな文字色にする */
+.today-operations__booking { color: var(--text2); }
+.today-operations__rate { font-family: var(--mono); }
+/* 「販売率 100% 満席」が入る幅を常に確保し、満席の回の有無で列の位置が動かないようにする */
+.today-operations__rate-cell { min-width: 8.75em; }
+.today-operations__seat-label { margin-left: 8px; font-weight: 500; }
+.today-operations__seats--full .today-operations__rate, .today-operations__seats--full .today-operations__seat-label { color: var(--admin-tone-red-fg); }
+
+.today-operations__section-title { margin: 12px 0 8px; font-size: 12px; font-weight: 500; color: var(--text2); }
+/* 次の上映：時刻・作品名・スクリーン・残席・販売率を、subgrid で全行共通の列にそろえる */
+.today-operations .today-operations__preview { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; column-gap: 14px; margin-bottom: 16px; }
+.today-operations .today-operations__preview li { grid-column: 1 / -1; grid-template-columns: subgrid; gap: 8px 14px; padding: 10px 0; }
 .today-operations__preview li > span { color: var(--text2); white-space: nowrap; }
 .today-operations__empty { margin: 8px 0 16px; color: var(--text2); font-size: 12px; }
-.today-operations__expanded { max-height: 480px; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; }
+
+/* 展開時の一覧：カード内でスクロールし、セクション見出しは上部に固定する */
+/* 右側の余白：スクロールバーと行の内容（予約状況など）が接しないようにする */
+.today-operations__expanded { max-height: 480px; margin-bottom: 16px; padding-right: 16px; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; }
+.today-operations__expanded .today-operations__section-title { position: sticky; top: 0; z-index: 1; margin: 0; padding: 12px 0 8px; background: var(--bg2); }
+/* 余白はセクションの外に置く（中に置くと、セクション末尾で見出しだけが固定されたまま残る） */
+.today-operations__expanded ul { margin-bottom: 0; }
+.today-operations__expanded section + section { margin-top: 12px; }
+
+/* 展開時の一覧：一覧全体で列を定義し、各行は subgrid で列を共有して位置をそろえる */
+/* 列：時刻・作品名 / 状態 / スクリーン / 予約 / 残席 / 販売率 */
+.today-operations .today-operations__list { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto auto auto; column-gap: 14px; }
+.today-operations__screen { color: var(--text2); white-space: nowrap; }
+.today-operations .today-operations__list li { grid-column: 1 / -1; grid-template-columns: subgrid; padding: 10px 0; }
+
 .today-operations__footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .today-operations__footer > a { font-size: 12px; }
 .today-operations__toggle { white-space: normal; text-align: left; }
 .today-operations__toggle-icon { flex-shrink: 0; transition: transform .18s ease; }
 .today-operations__toggle[aria-expanded='true'] .today-operations__toggle-icon { transform: rotate(180deg); }
+
+@media (max-width: 900px) {
+  /* 1段目に時刻・作品名、2段目に状態・スクリーン・予約・残席・販売率を列で並べる */
+  .today-operations .today-operations__list { grid-template-columns: auto auto auto auto minmax(0, 1fr); column-gap: 12px; }
+  .today-operations .today-operations__list li { gap: 6px 12px; padding: 12px 0; }
+  .today-operations__list li > div { grid-column: 1 / -1; }
+}
 @media (max-width: 480px) {
-  .today-operations .today-operations__preview li { grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 10px; }
-  .today-operations__preview li > span:first-of-type { grid-column: 2; font-size: 11px; }
-  .today-operations__preview li > span:last-of-type { grid-column: 3; grid-row: 1 / span 2; }
-  .today-operations__expanded { max-height: 55dvh; }
+  /* 展開時：2段目に状態・スクリーン、3段目に予約・残席・販売率を3列で並べる（全部を横並びにすると幅が足りない） */
+  /* 列は3段目（予約・残席・販売率）の幅で決め、状態は予約＋残席の2列分、スクリーンは販売率の列から置く */
+  .today-operations .today-operations__list { grid-template-columns: auto auto auto minmax(0, 1fr); column-gap: 10px; }
+  .today-operations .today-operations__list li { gap: 6px 10px; }
+  .today-operations__list li > .today-operations__badge { grid-column: 1 / 3; }
+  .today-operations__list li > .today-operations__screen { grid-column: 3 / -1; }
+  /* 次の上映：時刻の右に作品名・スクリーンを積み、その下に残席・販売率を列で並べる */
+  .today-operations .today-operations__preview { grid-template-columns: auto auto minmax(0, 1fr); column-gap: 10px; }
+  .today-operations .today-operations__preview li { gap: 4px 10px; }
+  .today-operations__preview li > :is(.today-operations__title, span:not(.today-operations__seats)) { grid-column: 2 / -1; }
+  .today-operations__preview .today-operations__seats > :first-child { grid-column: 2; }
+  .today-operations__preview li > span { font-size: 11px; }
+  .today-operations__expanded { max-height: 55dvh; padding-right: 10px; }
 }

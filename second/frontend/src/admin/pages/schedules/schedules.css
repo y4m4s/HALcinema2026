@@ -25,10 +25,10 @@
 .schedule-screen:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
 .schedule-table { min-width: 920px; }
 .schedule-row-actions { display: flex; gap: 8px; align-items: center; }
-.schedule-badge--published { color: #7cddb1; background: #16332b; }
-.schedule-badge--draft { color: #a5ccff; background: #182d47; }
-.schedule-badge--cancelled { color: #ffb0b8; background: #3c202b; }
-.schedule-badge--ended { color: #c0c6cf; background: #2c3037; }
+.schedule-badge--published { color: var(--admin-tone-green-fg); background: var(--admin-tone-green-bg); }
+.schedule-badge--draft { color: var(--admin-tone-blue-fg); background: var(--admin-tone-blue-bg); }
+.schedule-badge--cancelled { color: var(--admin-tone-red-fg); background: var(--admin-tone-red-bg); }
+.schedule-badge--ended { color: var(--admin-tone-gray-fg); background: var(--admin-tone-gray-bg); }
 .schedule-form { max-width: 1040px; }
 .schedule-fields { display: flex; flex-direction: column; gap: 22px; padding: 28px; min-width: 0; margin: 0; }
 .schedule-form-actions { display: flex; justify-content: flex-end; gap: 12px; }
@@ -165,7 +165,7 @@
 .schedule-delete-dialog .admin-dialog__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 12px; margin-top: 4px; }
 @media (max-width: 480px) { .schedule-delete-dialog .admin-dialog__body { padding: 24px 20px; } }
 .schedule-show-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.schedule-notes-badge { color: #efd08d; background: #493c24; gap: 4px; }
+.schedule-notes-badge { color: var(--admin-tone-amber-fg); background: var(--admin-tone-amber-bg); gap: 4px; }
 .schedule-notes-badge svg { flex-shrink: 0; }
 .timeline-row:not(.timeline-axis) .timeline-track { height: 116px; }
 /* Schedule screens: tablet navigation and contained horizontal timelines. */

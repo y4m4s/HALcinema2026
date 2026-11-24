@@ -13,6 +13,17 @@ body.admin-page::after {
   --admin-danger: #ff6b5b;
   --admin-placeholder: #5f7090;
   --admin-active: rgba(45, 106, 160, 0.35);
+  /* 状態表示の配色（濃紺の背景上で文字のコントラスト比 4.5:1 以上を確保） */
+  --admin-tone-green-fg: #7cddb1;
+  --admin-tone-green-bg: #16332b;
+  --admin-tone-blue-fg: #a5ccff;
+  --admin-tone-blue-bg: #182d47;
+  --admin-tone-red-fg: #ffb0b8;
+  --admin-tone-red-bg: #3c202b;
+  --admin-tone-gray-fg: #c0c6cf;
+  --admin-tone-gray-bg: #2c3037;
+  --admin-tone-amber-fg: #efd08d;
+  --admin-tone-amber-bg: #493c24;
 
   display: flex;
   min-height: 100vh;
