@@ -3,7 +3,7 @@ import { AdminLayout } from '../../components/AdminLayout'
 import { ReservationDatePicker } from './ReservationDatePicker'
 import { ReservationSeatMap } from './ReservationSeatMap'
 import {
-  createReservation, deleteReservation, getReservation, getReservationMeta, getScheduleSeats, updateReservation,
+  cancelReservation, createReservation, getReservation, getReservationMeta, getScheduleSeats, updateReservation,
 } from '../../api/reservations'
 import type { AdminReservation, AdminSeat, ReservationMeta, ReservationStatus } from '../../reservationTypes'
 import './reservations.css'
@@ -188,10 +188,10 @@ export function ReservationsWorkspace() {
     finally { setBusy(false) }
   }
 
-  async function cancelReservation() {
+  async function handleCancelReservation() {
     if (!selected || !window.confirm(`予約 ${selected.reservationNo} を取り消しますか？座席は再販売可能になります。`)) return
     setBusy(true); setError(''); setNotice('')
-    try { await deleteReservation(selected.reservationNo); setNotice('予約を取り消しました。'); setMode('view'); refresh() }
+    try { await cancelReservation(selected.reservationNo); setNotice('予約を取り消しました。'); setMode('view'); refresh() }
     catch (err) { setError(message(err)) }
     finally { setBusy(false) }
   }
@@ -250,7 +250,7 @@ export function ReservationsWorkspace() {
             <div><dt>券種</dt><dd>{selected.tickets?.map((ticket) => `${ticket.name} × ${ticket.count}`).join(' / ') || '—'}</dd></div>
             <div><dt>支払</dt><dd>{selected.paymentMethod || '記録なし'} · {paymentStatusLabels[selected.paymentStatus] || selected.paymentStatus || '記録なし'} · {yen(selected.amount)}</dd></div>
           </dl><p className="reservation-note">{statusDescriptions[selected.status]}</p><div className="reservation-actions"><button className="admin-btn admin-btn--secondary" type="button" disabled={busy} onClick={() => setMode('edit')}>編集</button>
-            {(selected.status === 'pending' || selected.status === 'confirmed') && <button className="admin-btn admin-btn--danger" type="button" disabled={busy} onClick={cancelReservation}>予約を取り消す</button>}</div>
+            {(selected.status === 'pending' || selected.status === 'confirmed') && <button className="admin-btn admin-btn--danger" type="button" disabled={busy} onClick={handleCancelReservation}>予約を取り消す</button>}</div>
             <p className="reservation-note">取消後も履歴は残ります。支払済みの返金は自動では行われません。</p></>}
           {(mode === 'create' || mode === 'edit') && <form className="reservation-form" onSubmit={saveReservation}>
             {error && <p className="admin-alert admin-alert--error" role="alert">{error}</p>}

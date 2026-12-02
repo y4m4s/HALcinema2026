@@ -43,7 +43,7 @@ export function getSalesBreakdown<B extends SalesBreakdownBy>(query: SalesQuery,
 }
 
 // GET /api/admin/sales/transactions
-export function getSalesTransactions(query: SalesQuery, signal?: AbortSignal) {
+export function listSalesTransactions(query: SalesQuery, signal?: AbortSignal) {
   const params = filterParams(query)
   params.set('page', String(query.page))
   params.set('pageSize', String(SALES_PAGE_SIZE))

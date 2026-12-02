@@ -29,7 +29,7 @@
 
 | メソッド | 動詞 | 例 |
 |---|---|---|
-| GET（一覧） | `list` | `listMovies()` |
+| GET（一覧） | `list` | `listMovies()` / `listSalesTransactions()` |
 | GET（1件・集計・付属情報） | `get` | `getMovie(id)` / `getSalesSummary()` / `getScheduleOptions()` |
 | POST | `create` | `createMovie(input)` |
 | PUT | `update` | `updateMovie(id, input)` |
@@ -38,6 +38,8 @@
 作成と更新は 1 つの関数にまとめず、`create` と `update` に分ける。
 
 例外（動詞がメソッドと一致しないもの）:
+
+- `cancelReservation()`（DELETE だが、設計書どおり「履歴を残して座席を解放する予約取消」なので `cancel` を使う）
 
 - `login()` / `logout()` / `postActivity()`（認証の操作系 POST）
 - `getSalesExportUrl()`（通信せず、CSV ダウンロード用の URL を組み立てる）

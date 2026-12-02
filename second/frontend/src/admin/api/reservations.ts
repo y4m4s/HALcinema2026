@@ -41,7 +41,8 @@ export function updateReservation(reservationNo: string, input: ReservationUpdat
   return request<AdminReservation>(idPath(BASE, reservationNo), json('PUT', input))
 }
 
-// DELETE /api/admin/reservations/{reservationNo}（予約の取消）
-export function deleteReservation(reservationNo: string) {
+// DELETE /api/admin/reservations/{reservationNo}
+// 予約の取消。履歴を残して座席を解放する業務操作なので、削除ではなく cancel と呼ぶ。
+export function cancelReservation(reservationNo: string) {
   return request<void>(idPath(BASE, reservationNo), { method: 'DELETE' })
 }
