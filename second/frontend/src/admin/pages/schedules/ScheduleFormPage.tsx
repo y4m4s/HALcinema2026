@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { AdminApiError, listMovies } from '../../api'
+import { AdminApiError } from '../../api/client'
+import { listMovies } from '../../api/movies'
+import { createSchedule, deleteSchedule, getSchedule, getScheduleOptions, listSchedules, updateSchedule } from '../../api/schedules'
 import { AdminLayout } from '../../components/AdminLayout'
 import { ScheduleDatePicker } from '../../components/ScheduleWeekPicker'
 import { ScheduleDeleteDialog } from '../../components/ScheduleDeleteDialog'
 import { Poster } from '../../components/Poster'
 import { navigate } from '../../navigation'
-import { deleteSchedule, getSchedule, getScheduleOptions, hasOverlap, jstParts, listSchedules, saveSchedule, scheduleEnd, todayJST, validateScheduleInput, type Schedule, type ScheduleErrors, type ScheduleInput, type ScheduleOptions } from '../../schedules'
+import { hasOverlap, jstParts, scheduleEnd, todayJST, validateScheduleInput, type Schedule, type ScheduleErrors, type ScheduleInput, type ScheduleOptions } from '../../schedules'
 import type { AdminMovie } from '../../types'
 import './schedules.css'
 
@@ -94,7 +96,7 @@ export function ScheduleFormPage({ scheduleId }: { scheduleId?: string }) {
     if (Object.keys(fields).length) { focusError(fields); return }
     setSaving(true)
     try {
-      const item = await saveSchedule(input, scheduleId)
+      const item = scheduleId ? await updateSchedule(scheduleId, input) : await createSchedule(input)
       navigate(`/admin/schedules?date=${jstParts(item.startAt).date}`, { flash: `「${item.movieTitle}」の上映回を${scheduleId ? '更新' : '登録'}しました。` })
     } catch (err) {
       setError(err instanceof Error ? err.message : '保存に失敗しました')

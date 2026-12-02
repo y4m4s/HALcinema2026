@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { formatCount, formatYen, todayJst } from '../../format'
-import { getSalesSummary } from '../../salesApi'
+import { getSalesSummary } from '../../api/sales'
 import type { SalesFilterQuery } from '../../salesTypes'
 import { useSalesResource } from './useSalesQuery'
 import './SalesTodayCard.css'

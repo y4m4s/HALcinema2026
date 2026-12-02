@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { formatCount, formatJstDateTime, formatJstShowtime, formatYen } from '../../format'
-import { SALES_PAGE_SIZE, getSalesBreakdown, getSalesTransactions } from '../../salesApi'
+import { SALES_PAGE_SIZE, getSalesBreakdown, listSalesTransactions } from '../../api/sales'
 import type {
   SalesBreakdown,
   SalesBreakdownBy,
@@ -24,7 +24,7 @@ type SalesBreakdownTabsProps = {
 
 const loadBreakdown = (query: SalesQuery, signal: AbortSignal) =>
   getSalesBreakdown(query, query.tab as SalesBreakdownBy, signal) as Promise<SalesBreakdown>
-const loadTransactions = (query: SalesQuery, signal: AbortSignal) => getSalesTransactions(query, signal)
+const loadTransactions = (query: SalesQuery, signal: AbortSignal) => listSalesTransactions(query, signal)
 
 export function SalesBreakdownTabs({ query, onChange, onDrillSchedule, onOpenDetail }: SalesBreakdownTabsProps) {
   const tabRefs = useRef<Partial<Record<SalesTab, HTMLButtonElement | null>>>({})

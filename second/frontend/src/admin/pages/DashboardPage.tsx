@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { listMovies } from '../api'
+import { listMovies } from '../api/movies'
 import { AdminLayout } from '../components/AdminLayout'
 import { Poster } from '../components/Poster'
 import { StatusBadge } from '../components/StatusBadge'

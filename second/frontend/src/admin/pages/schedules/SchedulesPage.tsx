@@ -6,7 +6,8 @@ import { ScheduleTimeline } from '../../components/ScheduleTimeline'
 import { ScheduleWeekPicker } from '../../components/ScheduleWeekPicker'
 import { Poster } from '../../components/Poster'
 import { takeFlashMessage } from '../../navigation'
-import { getScheduleOptions, jstParts, listSchedules, todayJST, rangeLabel, weekFromDate, type Schedule, type ScheduleOptions } from '../../schedules'
+import { jstParts, todayJST, rangeLabel, weekFromDate, type Schedule, type ScheduleOptions } from '../../schedules'
+import { getScheduleOptions, listSchedules } from '../../api/schedules'
 import './schedules.css'
 
 export function SchedulesPage() {

@@ -1,5 +1,3 @@
-import { request } from './api'
-
 export type ScheduleStatus = 'draft' | 'published' | 'cancelled'
 export type DisplayStatus = ScheduleStatus | 'ended'
 export type ScheduleInput = {
@@ -35,14 +33,4 @@ export const SCHEDULE_STATUSES: { value: DisplayStatus; label: string }[] = [
   { value: 'draft', label: '下書き' }, { value: 'published', label: '公開' },
   { value: 'cancelled', label: '中止' }, { value: 'ended', label: '終了' },
 ]
-const BASE = '/api/admin/schedules'
-export const listSchedules = (filters: ScheduleFilters = {}) =>
-  request<Schedule[]>(`${BASE}?${new URLSearchParams(Object.entries(filters).filter(([, value]) => Boolean(value)) as [string, string][])}`)
-export const getSchedule = (id: string) => request<Schedule>(`${BASE}/${encodeURIComponent(id)}`)
-export const getScheduleOptions = () => request<ScheduleOptions>(`${BASE}/options`)
-export const saveSchedule = (input: ScheduleInput, id?: string) => request<Schedule>(id ? `${BASE}/${encodeURIComponent(id)}` : BASE, {
-  method: id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
-})
-export const deleteSchedule = (id: number) => request<void>(`${BASE}/${id}`, { method: 'DELETE' })
-
 export { jstParts, todayJST, scheduleWeek, weekFromDate, rangeLabel, scheduleEnd, hasOverlap, validateScheduleInput } from './schedule-rules'

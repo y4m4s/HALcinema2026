@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { AdminApiError } from '../../api'
+import { AdminApiError } from '../../api/client'
 import { addDays, daysBetween, isValidDate, todayJst, weekdayOf } from '../../format'
 import type { SalesBasis, SalesInterval, SalesQuery, SalesTab } from '../../salesTypes'
 
