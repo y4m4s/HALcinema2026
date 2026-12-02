@@ -1,7 +1,8 @@
 import { useEffect, useId, useState } from 'react'
 import { todayJst, formatJstDateTime } from '../format'
-import { listSchedules, type Schedule } from '../schedules'
-import { getScheduleSeats } from '../reservationApi'
+import type { Schedule } from '../schedules'
+import { listSchedules } from '../api/schedules'
+import { getScheduleSeats } from '../api/reservations'
 import './TodayOperations.css'
 
 type Showing = Schedule & { capacity: number; occupied: number; orders: number }

@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { formatCount, formatJstDateTime, formatJstShowtime, formatYen } from '../../format'
-import { SALES_PAGE_SIZE, getSalesBreakdown, getSalesTransactions } from '../../salesApi'
+import { SALES_PAGE_SIZE, getSalesBreakdown, getSalesTransactions } from '../../api/sales'
 import type {
   SalesBreakdown,
   SalesBreakdownBy,

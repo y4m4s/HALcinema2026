@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react'
-import { AdminApiError, createMovie, getMovie, updateMovie } from '../../api'
+import { AdminApiError } from '../../api/client'
+import { createMovie, getMovie, updateMovie } from '../../api/movies'
 import { AdminLayout } from '../../components/AdminLayout'
 import { GenreDialog } from '../../components/GenreDialog'
 import { ScheduleWeekPicker } from '../../components/ScheduleWeekPicker'

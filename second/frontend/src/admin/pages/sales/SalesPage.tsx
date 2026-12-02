@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listMovies } from '../../api'
+import { listMovies } from '../../api/movies'
 import { AdminLayout } from '../../components/AdminLayout'
 import { formatJstShowtime } from '../../format'
-import { getSalesSummary, getSalesTrends, salesExportUrl } from '../../salesApi'
+import { getSalesExportUrl, getSalesSummary, getSalesTrends } from '../../api/sales'
 import type { SalesFilterQuery, SalesInterval, SalesScheduleRow } from '../../salesTypes'
 import type { AdminMovie } from '../../types'
 import { SalesBreakdownTabs } from './SalesBreakdownTabs'
@@ -68,7 +68,7 @@ export function SalesPage() {
         to={query.to}
         state={trends.state}
         interval={query.interval}
-        exportUrl={salesExportUrl(query, 'trends')}
+        exportUrl={getSalesExportUrl(query, 'trends')}
         onIntervalChange={(next) => update({ interval: next, page: query.page })}
         onRetry={trends.retry}
       />
@@ -76,7 +76,7 @@ export function SalesPage() {
       <SalesBreakdownTabs query={query} onChange={update} onDrillSchedule={drillSchedule} onOpenDetail={setDetailNo} />
 
       {/* どこまでスクロールしても押せるよう、画面右下に固定する。出力するのは表示中のタブの内容。 */}
-      <a className="admin-btn admin-btn--primary admin-fab" href={salesExportUrl(query, query.tab)} download>
+      <a className="admin-btn admin-btn--primary admin-fab" href={getSalesExportUrl(query, query.tab)} download>
         <span className="admin-fab__icon" aria-hidden="true" />
         CSV出力（{tabLabel}）
       </a>

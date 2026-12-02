@@ -3,10 +3,9 @@ import { AdminLayout } from '../../components/AdminLayout'
 import { ReservationDatePicker } from './ReservationDatePicker'
 import { ReservationSeatMap } from './ReservationSeatMap'
 import {
-  cancelAdminReservation, createAdminReservation,
-  getAdminReservation, getReservationMeta, getScheduleSeats, updateAdminReservation,
-  type AdminReservation, type AdminSeat, type ReservationMeta, type ReservationStatus,
-} from '../../reservationApi'
+  createReservation, deleteReservation, getReservation, getReservationMeta, getScheduleSeats, updateReservation,
+} from '../../api/reservations'
+import type { AdminReservation, AdminSeat, ReservationMeta, ReservationStatus } from '../../reservationTypes'
 import './reservations.css'
 
 const labels: Record<ReservationStatus, string> = {
@@ -94,7 +93,7 @@ export function ReservationsWorkspace() {
   useEffect(() => {
     if (!selectedNo || mode !== 'view') return
     let active = true
-    getAdminReservation(selectedNo).then((data) => {
+    getReservation(selectedNo).then((data) => {
       if (!active) return
       setSelected(data); setCustomer(data.customer); setSeatCodes(data.seats); setNextStatus(data.status)
     }).catch((err: unknown) => { if (active) setError(message(err)) })
@@ -172,7 +171,7 @@ export function ReservationsWorkspace() {
     try {
       if (mode === 'create' && schedule) {
         const key = createKey.current || crypto.randomUUID(); createKey.current = key
-        const result = await createAdminReservation({
+        const result = await createReservation({
           movieId: schedule.movieId, screen: schedule.screenId,
           date: schedule.startAt.slice(0, 10), start: schedule.startAt.slice(11, 16), end: schedule.endAt.slice(11, 16),
           seats: seatCodes, tickets, customer, paymentMethod, couponCode,
@@ -181,7 +180,7 @@ export function ReservationsWorkspace() {
         createKey.current = ''
       } else if (mode === 'edit' && selected) {
         const seatsChanged = seatCodes.length !== selected.seats.length || seatCodes.some((code) => !selected.seats.includes(code))
-        await updateAdminReservation(selected.reservationNo, { customer, seats: seatsChanged ? seatCodes : undefined, status: nextStatus })
+        await updateReservation(selected.reservationNo, { customer, seats: seatsChanged ? seatCodes : undefined, status: nextStatus })
         setMode('view'); setNotice(`予約 ${selected.reservationNo} を更新しました。`)
       }
       refresh()
@@ -192,7 +191,7 @@ export function ReservationsWorkspace() {
   async function cancelReservation() {
     if (!selected || !window.confirm(`予約 ${selected.reservationNo} を取り消しますか？座席は再販売可能になります。`)) return
     setBusy(true); setError(''); setNotice('')
-    try { await cancelAdminReservation(selected.reservationNo); setNotice('予約を取り消しました。'); setMode('view'); refresh() }
+    try { await deleteReservation(selected.reservationNo); setNotice('予約を取り消しました。'); setMode('view'); refresh() }
     catch (err) { setError(message(err)) }
     finally { setBusy(false) }
   }
