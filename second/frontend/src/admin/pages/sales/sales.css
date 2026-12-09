@@ -11,27 +11,108 @@
 .admin-sales-filters {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 16px;
-  padding: 20px 24px;
+  padding: 24px 28px;
 }
 
-/* 期間（広め）・集計基準・映画の3列 */
+/* 上段：左に集計条件、右に集計カード。広い画面で横幅を余らせない */
+.admin-sales-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(340px, 1fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+/* 左に期間、右に集計基準と映画を縦に積んだ2列 */
 .admin-sales-filters__grid {
   display: grid;
-  grid-template-columns: minmax(360px, 1.8fr) minmax(0, 1fr) minmax(0, 1fr);
-  gap: 20px 28px;
+  grid-template-columns: minmax(340px, 1.7fr) minmax(200px, 1fr);
+  gap: 20px 32px;
   align-items: start;
+}
+
+.admin-sales-filters__side {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+/* 空いた高さを埋めるよう、条件まわりの文字と操作部品を一回り大きくする */
+.admin-sales-filters .admin-filter__item {
+  padding: 11px 14px;
+  font-size: 15px;
+}
+
+.admin-sales-filters .admin-date-range__label {
+  font-size: 13px;
+}
+
+.admin-sales-filters .admin-date-range__input,
+.admin-sales-filters .admin-sales-filters__movie {
+  padding-top: 12px;
+  padding-bottom: 12px;
+  font-size: 15px;
+}
+
+.admin-sales-filters .admin-date-range__input {
+  padding-left: 12px;
+  padding-right: 34px;
+}
+
+.admin-sales-filters .admin-date-range__apply {
+  min-height: 46px;
+  font-size: 14px;
+}
+
+.admin-sales-filters .admin-genre-trigger__action {
+  font-size: 13px;
+}
+
+/* 集計カード：売上を上段いっぱいに、販売枚数・予約件数を下段に並べ、カード内に空きを作らない */
+.admin-sales-overview .admin-sales-summary {
+  min-width: 0;
+}
+
+.admin-sales-overview .admin-stats {
+  flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 16px;
+}
+
+.admin-sales-overview .admin-stat {
+  justify-content: center;
+  gap: 6px;
+  padding: 16px 22px;
+}
+
+.admin-sales-overview .admin-stat__delta {
+  margin-top: 2px;
+}
+
+.admin-sales-overview .admin-stat:first-child {
+  grid-column: 1 / -1;
+}
+
+.admin-sales-overview .admin-stat__value {
+  min-height: 0;
+}
+
+.admin-sales-overview .admin-stat:first-child .admin-stat__num--compact {
+  font-size: 38px;
 }
 
 .admin-sales-field {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
 }
 
 .admin-sales-field__label {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   letter-spacing: 0.6px;
   color: var(--text2);
@@ -40,7 +121,7 @@
 .admin-sales-field__period {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 16px;
 }
 
 /* ボタン群を列の幅いっぱいに均等に広げる */
@@ -291,6 +372,19 @@
 
 .admin-sales-chart__axis span:empty {
   display: none;
+}
+
+/* 月別は各ラベルを棒の真下に置く（棒と同じ間隔で等分する） */
+.admin-sales-chart__axis--each {
+  gap: 2px;
+}
+
+.admin-sales-chart__axis--each span {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-align: center;
+  white-space: nowrap;
 }
 
 .admin-tabs {
@@ -628,20 +722,41 @@
   padding-bottom: 8px;
 }
 
-@media (max-width: 1200px) {
-  /* 期間を1行目に広く取り、集計基準と映画を2行目に並べる */
-  .admin-sales-filters__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (max-width: 1280px) {
+  /* 横に並べる幅がないときは条件の下にカードを3枚横並びで置く */
+  .admin-sales-overview {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .admin-sales-field--period {
-    grid-column: 1 / -1;
+  .admin-sales-overview .admin-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .admin-sales-overview .admin-stat:first-child {
+    grid-column: auto;
+  }
+
+  .admin-sales-overview .admin-stat:first-child .admin-stat__num--compact {
+    font-size: 30px;
   }
 }
 
 @media (max-width: 768px) {
   .admin-sales-filters__grid {
     grid-template-columns: 1fr;
+  }
+
+  .admin-sales-overview .admin-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-sales-overview .admin-stat {
+    justify-content: space-between;
+    padding: 16px 20px;
+  }
+
+  .admin-sales-overview .admin-stat:first-child .admin-stat__num--compact {
+    font-size: 22px;
   }
 
   .admin-sales-filters {

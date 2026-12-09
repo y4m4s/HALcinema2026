@@ -9,6 +9,14 @@ export function parseDateInput(input: string): string | null {
   return isValidDate(date) ? date : null
 }
 
+// 月別推移の集計期間。終了日を含む月から数えて直近12か月（11か月前の月初〜終了日）。
+// 最長でも366日以内に収まるため、APIの期間上限を超えない。
+export function lastTwelveMonths(to: string) {
+  const [year, month] = to.split('-').map(Number)
+  const from = new Date(Date.UTC(year, month - 12, 1)).toISOString().slice(0, 10)
+  return { from, to }
+}
+
 export function dateRangeError(fromInput: string, toInput: string) {
   const from = parseDateInput(fromInput)
   const to = parseDateInput(toInput)

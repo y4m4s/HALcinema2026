@@ -5,6 +5,7 @@ import { formatJstShowtime } from '../../format'
 import { getSalesExportUrl, getSalesSummary, getSalesTrends } from '../../api/sales'
 import type { SalesFilterQuery, SalesInterval, SalesScheduleRow } from '../../salesTypes'
 import type { AdminMovie } from '../../types'
+import { lastTwelveMonths } from './dateRange'
 import { SalesBreakdownTabs } from './SalesBreakdownTabs'
 import { SalesDetailDialog } from './SalesDetailDialog'
 import { SalesFilterBar } from './SalesFilterBar'
@@ -40,7 +41,11 @@ export function SalesPage() {
   // カードと推移はタブやページの切り替えでは読み直さないよう、関係する条件だけで作る。
   const { from, to, basis, movieId, scheduleId, interval } = query
   const filter = useMemo<SalesFilterQuery>(() => ({ from, to, basis, movieId, scheduleId }), [from, to, basis, movieId, scheduleId])
-  const trendArgs = useMemo(() => ({ ...filter, interval }), [filter, interval])
+  // 日別は選択中の期間、月別はグラフとして推移が読めるよう終了日までの直近12か月を集計する。
+  const trendArgs = useMemo(
+    () => (interval === 'month' ? { ...filter, ...lastTwelveMonths(to), interval } : { ...filter, interval }),
+    [filter, interval, to],
+  )
   const summary = useSalesResource(loadSummary, filter)
   const trends = useSalesResource(loadTrends, trendArgs)
 
@@ -53,22 +58,25 @@ export function SalesPage() {
 
   return (
     <AdminLayout active="sales" eyebrow="ADMIN / SALES" title="売上管理">
-      <SalesFilterBar
-        query={query}
-        movies={movies}
-        moviesFailed={moviesFailed}
-        scheduleLabel={scheduleLabels[query.scheduleId] ?? '選択中の上映回'}
-        onChange={update}
-      />
+      {/* 条件と、その条件での集計結果を横に並べ、変更の結果がすぐ隣で分かるようにする */}
+      <div className="admin-sales-overview">
+        <SalesFilterBar
+          query={query}
+          movies={movies}
+          moviesFailed={moviesFailed}
+          scheduleLabel={scheduleLabels[query.scheduleId] ?? '選択中の上映回'}
+          onChange={update}
+        />
 
-      <SalesSummaryCards state={summary.state} onRetry={summary.retry} onSelectPeriod={update} />
+        <SalesSummaryCards state={summary.state} onRetry={summary.retry} onSelectPeriod={update} />
+      </div>
 
       <SalesTrendChart
-        from={query.from}
-        to={query.to}
+        from={trendArgs.from}
+        to={trendArgs.to}
         state={trends.state}
         interval={query.interval}
-        exportUrl={getSalesExportUrl(query, 'trends')}
+        exportUrl={getSalesExportUrl({ ...query, from: trendArgs.from, to: trendArgs.to }, 'trends')}
         onIntervalChange={(next) => update({ interval: next, page: query.page })}
         onRetry={trends.retry}
       />

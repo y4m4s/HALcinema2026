@@ -18,6 +18,13 @@ const INTERVALS: { value: SalesInterval; label: string }[] = [
   { value: 'month', label: '月別' },
 ]
 
+// 月別の軸は棒の真下に「M月」を並べ、先頭と1月だけ年を添える。
+function axisLabel(period: string, index: number, interval: SalesInterval) {
+  if (interval !== 'month') return formatPeriod(period)
+  const month = Number(period.slice(5, 7))
+  return index === 0 || month === 1 ? `${period.slice(0, 4)}年${month}月` : `${month}月`
+}
+
 // 売上の推移。グラフ（CSSの棒）と表を切り替えられる。追加のライブラリは使わない。
 export function SalesTrendChart({ from, to, state, interval, exportUrl, onIntervalChange, onRetry }: SalesTrendChartProps) {
   const [view, setView] = useState<'chart' | 'table'>('chart')
@@ -25,15 +32,18 @@ export function SalesTrendChart({ from, to, state, interval, exportUrl, onInterv
   const total = points.reduce((sum, point) => sum + point.sales, 0)
   const max = Math.max(0, ...points.map((point) => point.sales))
   const peak = points.find((point) => point.sales === max)
-  // 軸ラベルは最初・中央・最後だけ表示する
-  const labelIndexes = new Set([0, Math.floor((points.length - 1) / 2), points.length - 1])
+  // 月別（最大12本）は全月、日別は混み合わないよう最初・中央・最後だけ軸ラベルを表示する
+  const labelIndexes =
+    interval === 'month' ? new Set(points.map((_, index) => index)) : new Set([0, Math.floor((points.length - 1) / 2), points.length - 1])
 
   return (
     <section className="admin-card admin-sales-panel" aria-labelledby="admin-sales-trend-title">
       <div className="admin-sales-panel__header">
         <div className="admin-sales-panel__heading">
           <h2 id="admin-sales-trend-title" className="admin-sales-panel__title">売上の推移</h2>
-          <span className="admin-sales-panel__period">期間：{formatDotDate(from)}〜{formatDotDate(to)}</span>
+          <span className="admin-sales-panel__period">
+            {interval === 'month' ? '直近12か月' : '期間'}：{formatDotDate(from)}〜{formatDotDate(to)}
+          </span>
         </div>
         <div className="admin-sales-panel__tools">
           <div className="admin-filter" role="group" aria-label="集計単位">
@@ -96,9 +106,9 @@ export function SalesTrendChart({ from, to, state, interval, exportUrl, onInterv
                 />
               ))}
             </div>
-            <div className="admin-sales-chart__axis" aria-hidden="true">
+            <div className={`admin-sales-chart__axis ${interval === 'month' ? 'admin-sales-chart__axis--each' : ''}`} aria-hidden="true">
               {points.map((point, index) => (
-                <span key={point.period}>{labelIndexes.has(index) ? formatPeriod(point.period) : ''}</span>
+                <span key={point.period}>{labelIndexes.has(index) ? axisLabel(point.period, index, interval) : ''}</span>
               ))}
             </div>
           </div>

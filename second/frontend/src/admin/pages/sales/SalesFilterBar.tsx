@@ -25,7 +25,7 @@ export function SalesFilterBar({ query, movies, moviesFailed, scheduleLabel, onC
 
   return (
     <section className="admin-card admin-sales-filters" aria-label="集計条件">
-      {/* 期間・集計基準・映画を項目名付きの3列で並べ、枠の幅いっぱいに配置する */}
+      {/* 左に期間、右に集計基準と映画を縦に積み、左右の高さを揃える */}
       <div className="admin-sales-filters__grid">
         <div className="admin-sales-field admin-sales-field--period">
           <span className="admin-sales-field__label" id="admin-sales-period-label">
@@ -50,44 +50,46 @@ export function SalesFilterBar({ query, movies, moviesFailed, scheduleLabel, onC
           </div>
         </div>
 
-        <div className="admin-sales-field">
-          <span className="admin-sales-field__label" id="admin-sales-basis-label">
-            集計基準
-          </span>
-          <div className="admin-filter admin-filter--fill" role="group" aria-labelledby="admin-sales-basis-label">
-            {BASIS_OPTIONS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                className="admin-filter__item"
-                aria-pressed={query.basis === option.value}
-                onClick={() => onChange({ basis: option.value })}
-              >
-                {option.label}
-              </button>
-            ))}
+        <div className="admin-sales-filters__side">
+          <div className="admin-sales-field">
+            <span className="admin-sales-field__label" id="admin-sales-basis-label">
+              集計基準
+            </span>
+            <div className="admin-filter admin-filter--fill" role="group" aria-labelledby="admin-sales-basis-label">
+              {BASIS_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  className="admin-filter__item"
+                  aria-pressed={query.basis === option.value}
+                  onClick={() => onChange({ basis: option.value })}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
 
-        <div className="admin-sales-field">
-          <span className="admin-sales-field__label" id="admin-sales-movie-label">
-            映画
-          </span>
-          {/* 作品数が増えても選びやすいよう、プルダウンではなく検索付きのモーダルで選ぶ */}
-          <button
-            type="button"
-            className="admin-input admin-genre-trigger admin-sales-filters__movie"
-            aria-labelledby="admin-sales-movie-label admin-sales-movie-value"
-            aria-haspopup="dialog"
-            onClick={() => setPickerOpen(true)}
-          >
-            <span id="admin-sales-movie-value" className={`admin-genre-trigger__value ${query.movieId ? '' : 'is-placeholder'}`}>
-              {query.movieId ? movieTitle : 'すべての映画'}
+          <div className="admin-sales-field">
+            <span className="admin-sales-field__label" id="admin-sales-movie-label">
+              映画
             </span>
-            <span className="admin-genre-trigger__action" aria-hidden="true">
-              {query.movieId ? '変更' : '選ぶ'}
-            </span>
-          </button>
+            {/* 作品数が増えても選びやすいよう、プルダウンではなく検索付きのモーダルで選ぶ */}
+            <button
+              type="button"
+              className="admin-input admin-genre-trigger admin-sales-filters__movie"
+              aria-labelledby="admin-sales-movie-label admin-sales-movie-value"
+              aria-haspopup="dialog"
+              onClick={() => setPickerOpen(true)}
+            >
+              <span id="admin-sales-movie-value" className={`admin-genre-trigger__value ${query.movieId ? '' : 'is-placeholder'}`}>
+                {query.movieId ? movieTitle : 'すべての映画'}
+              </span>
+              <span className="admin-genre-trigger__action" aria-hidden="true">
+                {query.movieId ? '変更' : '選ぶ'}
+              </span>
+            </button>
+          </div>
         </div>
       </div>
 
