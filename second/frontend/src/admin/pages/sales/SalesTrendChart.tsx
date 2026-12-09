@@ -91,7 +91,7 @@ export function SalesTrendChart({ from, to, state, interval, exportUrl, onInterv
             <span>{formatYen(Math.round(max / 2))}</span>
             <span>¥0</span>
           </div>
-          <div className="admin-sales-chart__plot">
+          <div className={`admin-sales-chart__plot ${interval === 'month' ? 'admin-sales-chart__plot--month' : ''}`}>
             <div
               className="admin-sales-chart__bars"
               role="img"

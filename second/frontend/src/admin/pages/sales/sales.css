@@ -19,7 +19,8 @@
 /* 上段：左に集計条件、右に集計カード。広い画面で横幅を余らせない */
 .admin-sales-overview {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(340px, 1fr);
+  /* 左は集計条件の2列が収まる最小幅（約630px）を確保する */
+  grid-template-columns: minmax(630px, 1.6fr) minmax(340px, 1fr);
   gap: 20px;
   align-items: stretch;
 }
@@ -382,9 +383,14 @@
 .admin-sales-chart__axis--each span {
   flex: 1 1 0;
   min-width: 0;
-  overflow: hidden;
   text-align: center;
   white-space: nowrap;
+}
+
+/* 月別は棒と軸に共通の最小幅（1か月あたり約60px）を設け、狭い画面では一体で横スクロールする */
+.admin-sales-chart__plot--month .admin-sales-chart__bars,
+.admin-sales-chart__plot--month .admin-sales-chart__axis {
+  min-width: 720px;
 }
 
 .admin-tabs {
@@ -722,8 +728,9 @@
   padding-bottom: 8px;
 }
 
-@media (max-width: 1280px) {
-  /* 横に並べる幅がないときは条件の下にカードを3枚横並びで置く */
+@media (max-width: 1340px) {
+  /* 横に並べる幅（サイドバー240＋余白96＋条件630＋間20＋カード340）がないときは、
+     条件の下にカードを3枚横並びで置く */
   .admin-sales-overview {
     grid-template-columns: minmax(0, 1fr);
   }
