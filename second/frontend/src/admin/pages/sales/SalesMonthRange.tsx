@@ -1,49 +1,49 @@
 import { useId, useState } from 'react'
 import { formatPeriod, todayJst } from '../../format'
-import { addMonths, monthRange, monthRangeError } from './dateRange'
+import { monthRange, monthRangeError } from './dateRange'
+import { SalesMonthPicker } from './SalesMonthPicker'
 
-// 選べる月の数（今月から遡って3年分）
-const SELECTABLE_MONTHS = 36
+const FIELDS = [
+  { key: 'from', label: '開始月' },
+  { key: 'to', label: '終了月' },
+] as const
 
-// 月別表示の期間指定。日付は選ばせず、開始月・終了月だけを選ぶ。
+// 月別表示の期間指定。日付は選ばせず、開始月・終了月をポップアップ（年の切り替え＋1〜12月）で選ぶ。
 export function SalesMonthRange({ from, to, onApply }: {
   from: string; to: string; onApply: (range: { from: string; to: string }) => void
 }) {
   const [draft, setDraft] = useState({ from: from.slice(0, 7), to: to.slice(0, 7) })
+  const [picker, setPicker] = useState<'from' | 'to' | null>(null)
   const uid = useId()
   const today = todayJst()
-  const current = today.slice(0, 7)
-  // 新しい月が上に来るよう、今月から過去へ並べる。URLで指定された古い月も選択肢に残す。
-  const oldest = [addMonths(current, -(SELECTABLE_MONTHS - 1)), draft.from, draft.to].sort()[0]
-  const months: string[] = []
-  for (let month = current; month >= oldest; month = addMonths(month, -1)) months.push(month)
-
   const error = monthRangeError(draft.from, draft.to)
   const changed = draft.from !== from.slice(0, 7) || draft.to !== to.slice(0, 7)
+  const pickerField = FIELDS.find((field) => field.key === picker)
 
   return (
     <fieldset className="admin-date-range">
       <legend className="admin-visually-hidden">期間を月単位で指定</legend>
-      {(['from', 'to'] as const).map((field) => (
-        <div className="admin-date-range__field" key={field}>
-          <label className="admin-date-range__label" htmlFor={`${uid}-${field}`}>
-            {field === 'from' ? '開始月' : '終了月'}
-          </label>
-          <div className="admin-select">
-            <select
-              id={`${uid}-${field}`}
-              value={draft[field]}
-              aria-invalid={Boolean(error)}
-              aria-describedby={error ? `${uid}-error` : undefined}
-              onChange={(event) => setDraft({ ...draft, [field]: event.target.value })}
-            >
-              {months.map((month) => (
-                <option key={month} value={month}>
-                  {formatPeriod(month)}
-                </option>
-              ))}
-            </select>
-          </div>
+      {FIELDS.map((field) => (
+        <div className="admin-date-range__field" key={field.key}>
+          <span className="admin-date-range__label" id={`${uid}-${field.key}-label`}>
+            {field.label}
+          </span>
+          <button
+            type="button"
+            className="admin-input admin-sales-month-trigger"
+            aria-labelledby={`${uid}-${field.key}-label ${uid}-${field.key}-value`}
+            aria-haspopup="dialog"
+            aria-expanded={picker === field.key}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? `${uid}-error` : undefined}
+            onClick={() => setPicker(field.key)}
+          >
+            <span id={`${uid}-${field.key}-value`}>{formatPeriod(draft[field.key])}</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="16" rx="2" />
+              <path d="M16 3v4M8 3v4M3 11h18M8 15h2M14 15h2" />
+            </svg>
+          </button>
         </div>
       ))}
       <button
@@ -58,6 +58,20 @@ export function SalesMonthRange({ from, to, onApply }: {
         <p id={`${uid}-error`} className="admin-field__error admin-date-range__error" role="alert">
           {error}
         </p>
+      )}
+      {pickerField && (
+        <SalesMonthPicker
+          label={pickerField.label}
+          value={draft[pickerField.key]}
+          currentMonth={today.slice(0, 7)}
+          rangeFrom={draft.from}
+          rangeTo={draft.to}
+          onClose={() => setPicker(null)}
+          onSelect={(month) => {
+            setDraft({ ...draft, [pickerField.key]: month })
+            setPicker(null)
+          }}
+        />
       )}
     </fieldset>
   )
