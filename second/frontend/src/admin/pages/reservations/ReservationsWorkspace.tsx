@@ -5,6 +5,7 @@ import { ReservationSeatMap } from './ReservationSeatMap'
 import {
   cancelReservation, createReservation, getReservation, getReservationMeta, getScheduleSeats, updateReservation,
 } from '../../api/reservations'
+import { ADMIN_SCREEN_NAMES } from '../../constants'
 import type { AdminReservation, AdminSeat, ReservationMeta, ReservationStatus } from '../../reservationTypes'
 import './reservations.css'
 
@@ -199,7 +200,7 @@ export function ReservationsWorkspace() {
   const activeCount = scheduleSeats.filter((seat) => seat.active).length
   const reservedCount = scheduleSeats.filter((seat) => seat.reservationNo).length
 
-  return <AdminLayout active="reservations" eyebrow="ADMIN / RESERVATIONS" title="座席/予約管理"
+  return <AdminLayout active="reservations" eyebrow="ADMIN / RESERVATIONS" title={ADMIN_SCREEN_NAMES.reservations}
     actions={<button className="admin-btn admin-btn--primary" type="button" disabled={!schedule || busy || editingReservation} onClick={createMode}>＋ 予約を登録</button>}>
     <div className="reservation-workspace">
     {error && !editingReservation && <p className="admin-alert admin-alert--error" role="alert">{error}</p>}

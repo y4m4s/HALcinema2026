@@ -3,7 +3,7 @@ import { listMovies } from '../../api/movies'
 import { AdminLayout } from '../../components/AdminLayout'
 import { Poster } from '../../components/Poster'
 import { StatusBadge } from '../../components/StatusBadge'
-import { PAGE_SIZE, STATUS_OPTIONS } from '../../constants'
+import { ADMIN_SCREEN_NAMES, PAGE_SIZE, STATUS_OPTIONS } from '../../constants'
 import { formatDotDate } from '../../format'
 import { takeFlashMessage } from '../../navigation'
 import type { AdminMovie, MovieStatus } from '../../types'
@@ -57,7 +57,7 @@ export function MovieListPage() {
     <AdminLayout
       active="movies"
       eyebrow="ADMIN / MOVIES"
-      title="映画情報管理"
+      title={ADMIN_SCREEN_NAMES.movies}
       actions={
         <a className="admin-btn admin-btn--primary" href="/admin/movies/new">
           ＋ 映画を追加
