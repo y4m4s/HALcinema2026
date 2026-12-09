@@ -1,38 +1,32 @@
-import { useEffect, useState } from 'react'
-import { listMovies } from '../api/movies'
+import { useCallback, useMemo } from 'react'
+import { getSalesSummary } from '../api/sales'
 import { AdminLayout } from '../components/AdminLayout'
-import { Poster } from '../components/Poster'
-import { StatusBadge } from '../components/StatusBadge'
-import { SalesTodayCard } from './sales/SalesTodayCard'
-import { STATUS_OPTIONS } from '../constants'
-import { formatDotDate, formatRelativeTime } from '../format'
-import type { AdminMovie } from '../types'
+import type { SalesFilterQuery } from '../salesTypes'
+import { DashboardKpis } from './dashboard/DashboardKpis'
+import { DashboardSalesWeek } from './dashboard/DashboardSalesWeek'
+import { useTodayShowings } from './dashboard/useTodayShowings'
+import { useSalesResource } from './sales/useSalesQuery'
 import './DashboardPage.css'
 import { TodayOperations } from './TodayOperations'
 
-type LoadState = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; movies: AdminMovie[] }
+const loadSummary = (filter: SalesFilterQuery, signal: AbortSignal) => getSalesSummary(filter, signal)
 
+// ダッシュボード（/admin）。毎日の営業で「今日どうなっているか」を1画面で把握できるようにする。
+// 上段：今日の集計 / 中段左：今日の上映 / 中段右：直近7日間の売上
 export function DashboardPage() {
-  const [state, setState] = useState<LoadState>({ kind: 'loading' })
-  const [reloadKey, setReloadKey] = useState(0)
-
-  useEffect(() => {
-    let active = true
-    listMovies()
-      .then((movies) => active && setState({ kind: 'ready', movies }))
-      .catch(() => active && setState({ kind: 'error' }))
-    return () => {
-      active = false
-    }
-  }, [reloadKey])
-
-  const retry = () => {
-    setState({ kind: 'loading' })
-    setReloadKey((key) => key + 1)
-  }
-
-  const movies = state.kind === 'ready' ? state.movies : []
-  const recent = [...movies].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 4)
+  const today = useTodayShowings()
+  const { date } = today
+  // 今日の売上（購入日基準）
+  const salesFilter = useMemo<SalesFilterQuery>(() => ({ from: date, to: date, basis: 'purchase', movieId: '', scheduleId: '' }), [date])
+  const sales = useSalesResource(loadSummary, salesFilter)
+  const { retry: retrySales } = sales
+  // 「更新」では上映と売上をまとめて読み直す（1分ごとの自動更新は上映だけ）
+  const { refresh: refreshShowings } = today
+  const refresh = useCallback(() => {
+    refreshShowings()
+    retrySales()
+  }, [refreshShowings, retrySales])
+  const showings = { ...today, refresh }
 
   return (
     <AdminLayout
@@ -41,82 +35,19 @@ export function DashboardPage() {
       title="ダッシュボード"
       actions={
         <>
-          <a className="admin-btn admin-btn--secondary" href="/admin/movies">
-            映画一覧
+          <a className="admin-btn admin-btn--secondary" href="/admin/reservations">
+            予約を確認
           </a>
-          <a className="admin-btn admin-btn--primary" href="/admin/movies/new">
-            映画を登録
+          <a className="admin-btn admin-btn--primary" href={`/admin/schedules/new?date=${date}`}>
+            上映回を登録
           </a>
         </>
       }
     >
-      <TodayOperations />
-      <div className="dashboard-overview">
-      <SalesTodayCard />
-      {state.kind === 'error' ? (
-        <div className="admin-card admin-state" role="alert">
-          <p>映画情報を読み込めませんでした。</p>
-          <button type="button" className="admin-btn admin-btn--secondary" onClick={retry}>
-            再読み込み
-          </button>
-        </div>
-      ) : (
-        <>
-            {STATUS_OPTIONS.map((option) => (
-              <section key={option.value} className="admin-card admin-stat" aria-label={`${option.label}の映画件数`}>
-                <p className="admin-stat__label">
-                  <span className={`admin-stat__dot admin-stat__dot--${option.value}`} aria-hidden="true" />
-                  <span className="admin-stat__ja">{option.label}</span>
-                  <span className="admin-stat__en">{option.en}</span>
-                </p>
-                <p className="admin-stat__value">
-                  {state.kind === 'loading' ? (
-                    <span className="admin-skeleton admin-skeleton--num" aria-label="読み込み中" />
-                  ) : (
-                    <span className="admin-stat__num">{movies.filter((movie) => movie.status === option.value).length}</span>
-                  )}
-                  <span className="admin-stat__unit">作品</span>
-                </p>
-              </section>
-            ))}
-
-
-
-          <section className="admin-card admin-recent" aria-labelledby="admin-recent-title">
-            <div className="admin-recent__header">
-              <h2 id="admin-recent-title" className="admin-recent__title">
-                最近更新した映画
-              </h2>
-              <a className="admin-btn admin-btn--secondary admin-btn--sm" href="/admin/movies">
-                映画一覧
-              </a>
-            </div>
-            {state.kind === 'loading' && <p className="admin-state admin-state--inline">読み込み中…</p>}
-            {state.kind === 'ready' && recent.length === 0 && (
-              <p className="admin-state admin-state--inline">まだ映画が登録されていません。</p>
-            )}
-            {recent.length > 0 && (
-              <ul className="admin-recent__list">
-                {recent.map((movie) => (
-                  <li key={movie.id} className="admin-recent__row">
-                    <Poster url={movie.posterUrl} title={movie.title} size="sm" />
-                    <div className="admin-recent__text">
-                      <a className="admin-recent__name" href={`/admin/movies/${movie.id}/edit`}>
-                        {movie.title}
-                      </a>
-                      <p className="admin-recent__date">公開日 {formatDotDate(movie.screeningStartDate)}</p>
-                    </div>
-                    <StatusBadge status={movie.status} />
-                    <p className="admin-recent__time">
-                      <time dateTime={movie.updatedAt}>{formatRelativeTime(movie.updatedAt)}</time>
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </>
-      )}
+      <DashboardKpis showings={showings} sales={sales.state} />
+      <div className="dashboard-main">
+        <TodayOperations data={showings} />
+        <DashboardSalesWeek date={date} />
       </div>
     </AdminLayout>
   )
