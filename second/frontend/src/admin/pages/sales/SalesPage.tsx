@@ -10,7 +10,7 @@ import { SalesDetailDialog } from './SalesDetailDialog'
 import { SalesFilterBar } from './SalesFilterBar'
 import { SalesSummaryCards } from './SalesSummaryCards'
 import { SalesTrendChart } from './SalesTrendChart'
-import { SALES_TABS, useSalesQuery, useSalesResource } from './useSalesQuery'
+import { SALES_TABS, rangeForInterval, useSalesQuery, useSalesResource } from './useSalesQuery'
 import './sales.css'
 
 const loadSummary = (filter: SalesFilterQuery, signal: AbortSignal) => getSalesSummary(filter, signal)
@@ -40,6 +40,7 @@ export function SalesPage() {
   // カードと推移はタブやページの切り替えでは読み直さないよう、関係する条件だけで作る。
   const { from, to, basis, movieId, scheduleId, interval } = query
   const filter = useMemo<SalesFilterQuery>(() => ({ from, to, basis, movieId, scheduleId }), [from, to, basis, movieId, scheduleId])
+  // 月別のときは期間そのものが月単位にそろっているので、推移も同じ期間で集計する。
   const trendArgs = useMemo(() => ({ ...filter, interval }), [filter, interval])
   const summary = useSalesResource(loadSummary, filter)
   const trends = useSalesResource(loadTrends, trendArgs)
@@ -53,15 +54,18 @@ export function SalesPage() {
 
   return (
     <AdminLayout active="sales" eyebrow="ADMIN / SALES" title="売上管理">
-      <SalesFilterBar
-        query={query}
-        movies={movies}
-        moviesFailed={moviesFailed}
-        scheduleLabel={scheduleLabels[query.scheduleId] ?? '選択中の上映回'}
-        onChange={update}
-      />
+      {/* 条件と、その条件での集計結果を横に並べ、変更の結果がすぐ隣で分かるようにする */}
+      <div className="admin-sales-overview">
+        <SalesFilterBar
+          query={query}
+          movies={movies}
+          moviesFailed={moviesFailed}
+          scheduleLabel={scheduleLabels[query.scheduleId] ?? '選択中の上映回'}
+          onChange={update}
+        />
 
-      <SalesSummaryCards state={summary.state} onRetry={summary.retry} onSelectPeriod={update} />
+        <SalesSummaryCards state={summary.state} onRetry={summary.retry} onSelectPeriod={update} />
+      </div>
 
       <SalesTrendChart
         from={query.from}
@@ -69,7 +73,8 @@ export function SalesPage() {
         state={trends.state}
         interval={query.interval}
         exportUrl={getSalesExportUrl(query, 'trends')}
-        onIntervalChange={(next) => update({ interval: next, page: query.page })}
+        // 集計単位を変えると期間の選び方も変わるため、月別は直近1年、日別は今月から始める
+        onIntervalChange={(next) => update({ interval: next, ...rangeForInterval(next), page: query.page })}
         onRetry={trends.retry}
       />
 

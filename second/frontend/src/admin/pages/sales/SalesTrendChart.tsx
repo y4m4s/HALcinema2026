@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { formatCount, formatDotDate, formatPeriod, formatYen } from '../../format'
+import { formatCount, formatDotDate, formatPeriod, formatYen, weekdayOf } from '../../format'
 import type { SalesInterval, SalesTrends } from '../../salesTypes'
 import type { SalesResource } from './useSalesQuery'
 
@@ -18,6 +18,25 @@ const INTERVALS: { value: SalesInterval; label: string }[] = [
   { value: 'month', label: '月別' },
 ]
 
+// 日別でこの本数以下なら、全部の棒の真下に日付を並べる（今日・今週など）
+const EACH_LABEL_MAX_DAYS = 14
+// 全部の棒にラベルを付けるとき、1本あたりに確保する幅（px）。狭い画面では横スクロールにする
+const EACH_LABEL_WIDTH = { day: 56, month: 60 } as const
+const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土']
+
+// 棒の真下に置く軸ラベル。月別は「M月」（先頭と1月だけ年を添える）、日別は「M/D(曜)」。
+function eachLabel(period: string, index: number, interval: SalesInterval) {
+  const month = Number(period.slice(5, 7))
+  if (interval === 'month') return index === 0 || month === 1 ? `${period.slice(0, 4)}年${month}月` : `${month}月`
+  return `${month}/${Number(period.slice(8, 10))}(${WEEKDAYS[weekdayOf(period)]})`
+}
+
+// 見出しの期間。月別は月までで表す。
+function periodLabel(from: string, to: string, interval: SalesInterval) {
+  if (interval === 'month') return `${formatPeriod(from.slice(0, 7))}〜${formatPeriod(to.slice(0, 7))}`
+  return `${formatDotDate(from)}〜${formatDotDate(to)}`
+}
+
 // 売上の推移。グラフ（CSSの棒）と表を切り替えられる。追加のライブラリは使わない。
 export function SalesTrendChart({ from, to, state, interval, exportUrl, onIntervalChange, onRetry }: SalesTrendChartProps) {
   const [view, setView] = useState<'chart' | 'table'>('chart')
@@ -25,15 +44,19 @@ export function SalesTrendChart({ from, to, state, interval, exportUrl, onInterv
   const total = points.reduce((sum, point) => sum + point.sales, 0)
   const max = Math.max(0, ...points.map((point) => point.sales))
   const peak = points.find((point) => point.sales === max)
-  // 軸ラベルは最初・中央・最後だけ表示する
+  // 月別（最大12本）と短い日別は全部の棒に、長い日別は混み合わないよう最初・中央・最後だけ軸ラベルを付ける
+  const labelEach = interval === 'month' || points.length <= EACH_LABEL_MAX_DAYS
   const labelIndexes = new Set([0, Math.floor((points.length - 1) / 2), points.length - 1])
+  const plotStyle = labelEach ? { minWidth: `${points.length * EACH_LABEL_WIDTH[interval]}px` } : undefined
 
   return (
     <section className="admin-card admin-sales-panel" aria-labelledby="admin-sales-trend-title">
       <div className="admin-sales-panel__header">
         <div className="admin-sales-panel__heading">
           <h2 id="admin-sales-trend-title" className="admin-sales-panel__title">売上の推移</h2>
-          <span className="admin-sales-panel__period">期間：{formatDotDate(from)}〜{formatDotDate(to)}</span>
+          <span className="admin-sales-panel__period">
+            期間：{periodLabel(from, to, interval)}
+          </span>
         </div>
         <div className="admin-sales-panel__tools">
           <div className="admin-filter" role="group" aria-label="集計単位">
@@ -84,21 +107,30 @@ export function SalesTrendChart({ from, to, state, interval, exportUrl, onInterv
           <div className="admin-sales-chart__plot">
             <div
               className="admin-sales-chart__bars"
+              style={plotStyle}
               role="img"
               aria-label={`${points.length}${interval === 'day' ? '日' : 'か月'}分の売上推移。合計${formatYen(total)}、最高は${peak ? formatPeriod(peak.period) : ''}の${formatYen(max)}。`}
             >
+              {/* 1本ずつ等幅の列を割り当て、棒は列の中央に上限幅で置く。本数が少なくても棒どうしの間隔が空く */}
               {points.map((point) => (
-                <span
-                  key={point.period}
-                  className="admin-sales-chart__bar"
-                  style={{ height: `${max > 0 ? (point.sales / max) * 100 : 0}%` }}
-                  title={`${formatPeriod(point.period)}：${formatYen(point.sales)}（${formatCount(point.tickets)}枚）`}
-                />
+                <span key={point.period} className="admin-sales-chart__col">
+                  <span
+                    className="admin-sales-chart__bar"
+                    style={{ height: `${max > 0 ? (point.sales / max) * 100 : 0}%` }}
+                    title={`${formatPeriod(point.period)}：${formatYen(point.sales)}（${formatCount(point.tickets)}枚）`}
+                  />
+                </span>
               ))}
             </div>
-            <div className="admin-sales-chart__axis" aria-hidden="true">
+            <div
+              className={`admin-sales-chart__axis ${labelEach ? 'admin-sales-chart__axis--each' : ''}`}
+              style={plotStyle}
+              aria-hidden="true"
+            >
               {points.map((point, index) => (
-                <span key={point.period}>{labelIndexes.has(index) ? formatPeriod(point.period) : ''}</span>
+                <span key={point.period}>
+                  {labelEach ? eachLabel(point.period, index, interval) : labelIndexes.has(index) ? formatPeriod(point.period) : ''}
+                </span>
               ))}
             </div>
           </div>
