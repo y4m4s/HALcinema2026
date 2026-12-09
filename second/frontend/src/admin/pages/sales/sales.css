@@ -51,6 +51,7 @@
 }
 
 .admin-sales-filters .admin-date-range__input,
+.admin-sales-filters .admin-select select,
 .admin-sales-filters .admin-sales-filters__movie {
   padding-top: 12px;
   padding-bottom: 12px;
@@ -110,6 +111,12 @@
   flex-direction: column;
   gap: 10px;
   min-width: 0;
+}
+
+.admin-sales-field__note {
+  margin-left: 4px;
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .admin-sales-field__label {
@@ -351,9 +358,19 @@
   background: repeating-linear-gradient(to top, transparent 0 99px, var(--border) 99px 100px);
 }
 
-.admin-sales-chart__bar {
+.admin-sales-chart__col {
+  display: flex;
   flex: 1 1 0;
+  align-items: flex-end;
+  justify-content: center;
   min-width: 1px;
+  height: 100%;
+}
+
+/* 棒は列いっぱいまで広げるが、本数が少ないとき壁のようにならないよう上限幅を設ける */
+.admin-sales-chart__bar {
+  width: 100%;
+  max-width: 48px;
   border-radius: 3px 3px 0 0;
   background: var(--accent2);
 }
@@ -375,7 +392,8 @@
   display: none;
 }
 
-/* 月別は各ラベルを棒の真下に置く（棒と同じ間隔で等分する） */
+/* 月別・短い日別は各ラベルを棒の真下に置く（棒の列と同じ間隔で等分する）。
+   狭い画面では棒と軸に同じ最小幅を付け、一体で横スクロールする */
 .admin-sales-chart__axis--each {
   gap: 2px;
 }
@@ -387,11 +405,6 @@
   white-space: nowrap;
 }
 
-/* 月別は棒と軸に共通の最小幅（1か月あたり約60px）を設け、狭い画面では一体で横スクロールする */
-.admin-sales-chart__plot--month .admin-sales-chart__bars,
-.admin-sales-chart__plot--month .admin-sales-chart__axis {
-  min-width: 720px;
-}
 
 .admin-tabs {
   display: flex;

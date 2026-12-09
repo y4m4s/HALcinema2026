@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { AdminApiError } from '../../api/client'
 import { addDays, daysBetween, isValidDate, todayJst, weekdayOf } from '../../format'
 import type { SalesBasis, SalesInterval, SalesQuery, SalesTab } from '../../salesTypes'
+import { recentMonths, toMonthRange } from './dateRange'
 
 const SALES_PATH = '/admin/sales'
 const MAX_RANGE_DAYS = 366
@@ -42,6 +43,37 @@ export function presetRange(preset: SalesPreset, today = todayJst()) {
   }
 }
 
+// 月別表示の期間プリセット（今月を含む直近nか月）。
+export const SALES_MONTH_PRESETS: { months: number; label: string }[] = [
+  { months: 1, label: '今月' },
+  { months: 3, label: '3か月' },
+  { months: 6, label: '6か月' },
+  { months: 12, label: '1年' },
+]
+
+// 月別表示の既定の期間（直近1年）
+export const DEFAULT_MONTH_PRESET = 12
+
+export function activeMonthPreset(query: Pick<SalesQuery, 'from' | 'to'>): number | null {
+  const today = todayJst()
+  return SALES_MONTH_PRESETS.find(({ months }) => {
+    const range = recentMonths(months, today)
+    return range.from === query.from && range.to === query.to
+  })?.months ?? null
+}
+
+// 集計単位を切り替えたときの期間。月別は直近1年、日別は今月から始める。
+export function rangeForInterval(interval: SalesInterval) {
+  return interval === 'month' ? recentMonths(DEFAULT_MONTH_PRESET, todayJst()) : presetRange('month')
+}
+
+// 月別では期間を月単位（開始月の1日〜終了月の末日）にそろえる。そろえられないときは直近1年に戻す。
+function alignToInterval<T extends Pick<SalesQuery, 'from' | 'to' | 'interval'>>(query: T): T {
+  if (query.interval !== 'month') return query
+  const today = todayJst()
+  return { ...query, ...(toMonthRange(query.from, query.to, today) ?? recentMonths(DEFAULT_MONTH_PRESET, today)) }
+}
+
 export function activePreset(query: Pick<SalesQuery, 'from' | 'to'>): SalesPreset | null {
   const today = todayJst()
   return SALES_PRESETS.find(({ value }) => {
@@ -57,22 +89,22 @@ export function isValidRange(from: string, to: string) {
 // URL のクエリから画面の状態を作る。不正な値は既定値に戻す。
 export function readSalesQuery(search: string): SalesQuery {
   const params = new URLSearchParams(search)
-  const month = presetRange('month')
+  const interval: SalesInterval = params.get('interval') === 'month' ? 'month' : 'day'
   let from = params.get('from') ?? ''
   let to = params.get('to') ?? ''
   if (!isValidRange(from, to)) {
-    from = month.from
-    to = month.to
+    const fallback = rangeForInterval(interval)
+    from = fallback.from
+    to = fallback.to
   }
   const basis: SalesBasis = params.get('basis') === 'screening' ? 'screening' : 'purchase'
-  const interval: SalesInterval = params.get('interval') === 'month' ? 'month' : 'day'
   const tabParam = params.get('tab') as SalesTab | null
   const tab: SalesTab = tabParam && TAB_VALUES.includes(tabParam) ? tabParam : 'movie'
   const scheduleId = params.get('schedule') ?? ''
   const page = Number(params.get('page'))
   const reservationNo = (params.get('q') ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11)
 
-  return {
+  return alignToInterval({
     from,
     to,
     basis,
@@ -82,7 +114,7 @@ export function readSalesQuery(search: string): SalesQuery {
     interval,
     reservationNo,
     page: Number.isInteger(page) && page > 0 ? page : 1,
-  }
+  })
 }
 
 // 既定値の項目はクエリに含めず、URLを短く保つ。
@@ -113,7 +145,7 @@ export function useSalesQuery() {
   // 条件を変えたらページ番号は1に戻す（page を明示したときを除く）。
   const update = useCallback(
     (patch: Partial<SalesQuery>) => {
-      const next: SalesQuery = { ...query, page: 1, ...patch }
+      const next = alignToInterval<SalesQuery>({ ...query, page: 1, ...patch })
       const search = salesQueryToSearch(next)
       if (search !== window.location.search) window.history.pushState({}, '', `${SALES_PATH}${search}`)
       setQuery(next)
