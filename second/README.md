@@ -124,7 +124,7 @@ npm.cmd run dev
 
 管理画面のページは `frontend/src/admin/pages/` に機能ごとのフォルダで置いています（`movies/`・`schedules/`・`sales/`・`reservations/`）。URL は `frontend/src/admin/routes.ts`、表示するページは `frontend/src/admin/AdminApp.tsx`、サイドバーのメニューは `frontend/src/admin/components/AdminLayout.tsx` で設定します。
 
-管理画面の共通CSSは `frontend/src/admin/admin.css` を入口に、`styles/` のレイアウト・共通部品・フォーム・テーブルへ分割しています。機能固有のCSSは各ページの隣（`DashboardPage.css`、`movies/movies.css`、`schedules/schedules.css`、`sales/sales.css`、`reservations/reservations.css`）に置き、その機能から読み込みます。共用カレンダーと「今日の売上」カードは、それぞれ `ScheduleWeekPicker.css`・`SalesTodayCard.css` で管理します。
+管理画面の共通CSSは `frontend/src/admin/admin.css` を入口に、`styles/` のレイアウト・共通部品・フォーム・テーブルへ分割しています。機能固有のCSSは各ページの隣（`DashboardPage.css`、`movies/movies.css`、`schedules/schedules.css`、`sales/sales.css`、`reservations/reservations.css`）に置き、その機能から読み込みます。共用カレンダーは `ScheduleWeekPicker.css` で管理します。ダッシュボードの部品（集計カード・直近7日間の売上・今日の上映データの読み込み）は `pages/dashboard/` に置いています。
 
 売上管理はDBの支払い済み決済（`payments.status = 'paid'`）を集計します。初期表示の期間は日本時間の今月です。この期間に売上がない場合は、選択中の映画・上映回と集計基準に合わせて、実際に売上がある期間と「最新の売上月を表示」ボタンを表示します。過去のシードデータを確認するためにDBを初期化し直す必要はありません。
 
