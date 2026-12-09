@@ -6,6 +6,7 @@ import { AdminLayout } from '../../components/AdminLayout'
 import { ScheduleDatePicker } from '../../components/ScheduleWeekPicker'
 import { ScheduleDeleteDialog } from '../../components/ScheduleDeleteDialog'
 import { Poster } from '../../components/Poster'
+import { ADMIN_SCREEN_NAMES } from '../../constants'
 import { navigate } from '../../navigation'
 import { hasOverlap, jstParts, scheduleEnd, todayJST, validateScheduleInput, type Schedule, type ScheduleErrors, type ScheduleInput, type ScheduleOptions } from '../../schedules'
 import type { AdminMovie } from '../../types'
@@ -117,7 +118,7 @@ export function ScheduleFormPage({ scheduleId }: { scheduleId?: string }) {
     }
   }
   const listPath = `/admin/schedules?date=${encodeURIComponent(input.date)}`
-  return <AdminLayout active="schedules" eyebrow={`ADMIN / SCHEDULES / ${scheduleId ? 'EDIT' : 'NEW'}`} title={scheduleId ? '上映回を編集' : '上映回を登録'} actions={<a className="admin-btn admin-btn--secondary" href={listPath}>一覧へ戻る</a>}>
+  return <AdminLayout active="schedules" eyebrow={`ADMIN / SCHEDULES / ${scheduleId ? 'EDIT' : 'NEW'}`} title={scheduleId ? ADMIN_SCREEN_NAMES.scheduleEdit : ADMIN_SCREEN_NAMES.scheduleNew} actions={<a className="admin-btn admin-btn--secondary" href={listPath}>一覧へ戻る</a>}>
     {loading ? <p className="admin-card admin-state" role="status">読み込み中…</p> : loadError ? <div className="admin-card admin-state" role="alert"><p>{loadError}</p><button className="admin-btn admin-btn--secondary" onClick={() => { setLoadError(''); setLoading(true); setReload((v) => v + 1) }}>再読み込み</button></div> : <>
       {ended && <p className="admin-alert admin-alert--error schedule-form-notice" role="alert">終了済みの上映回は編集できません。</p>}
       {cancelled && <p className="admin-alert schedule-form-notice" role="status">中止履歴を保持します。備考のみ変更できます。</p>}

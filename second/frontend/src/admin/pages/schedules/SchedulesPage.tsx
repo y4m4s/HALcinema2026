@@ -5,6 +5,7 @@ import { ScheduleNotesBadge } from '../../components/ScheduleNotesBadge'
 import { ScheduleTimeline } from '../../components/ScheduleTimeline'
 import { ScheduleWeekPicker } from '../../components/ScheduleWeekPicker'
 import { Poster } from '../../components/Poster'
+import { ADMIN_SCREEN_NAMES } from '../../constants'
 import { takeFlashMessage } from '../../navigation'
 import { jstParts, todayJST, rangeLabel, weekFromDate, type Schedule, type ScheduleOptions } from '../../schedules'
 import { getScheduleOptions, listSchedules } from '../../api/schedules'
@@ -50,7 +51,7 @@ export function SchedulesPage() {
     if (setter === setDate && value === date) return
     setter(value); setLoading(true); setError('')
   }
-  return <AdminLayout active="schedules" eyebrow="ADMIN / SCHEDULES" title="上映スケジュール管理" actions={
+  return <AdminLayout active="schedules" eyebrow="ADMIN / SCHEDULES" title={ADMIN_SCREEN_NAMES.schedules} actions={
     <a className="admin-btn admin-btn--primary" href={`/admin/schedules/new?date=${encodeURIComponent(date)}`}>＋ 上映回を登録</a>
   }>
     {message && <div className="schedule-toast" role="status">
