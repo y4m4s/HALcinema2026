@@ -3,6 +3,7 @@ import { AdminApiError } from '../../api/client'
 import { createMovie, getMovie, updateMovie } from '../../api/movies'
 import { AdminLayout } from '../../components/AdminLayout'
 import { GenreDialog } from '../../components/GenreDialog'
+import { MovieDeleteDialog } from '../../components/MovieDeleteDialog'
 import { ScheduleWeekPicker } from '../../components/ScheduleWeekPicker'
 import { GENRE_OPTIONS, POSTER_TYPES, RATING_OPTIONS, STATUS_OPTIONS, SYNOPSIS_MAX } from '../../constants'
 import { fileNameFromUrl, formatDateTime, formatFileSize, isValidDate, todayJst } from '../../format'
@@ -124,6 +125,7 @@ export function MovieFormPage(props: MovieFormPageProps) {
   const [posterPreview, setPosterPreview] = useState('')
   const [dragging, setDragging] = useState(false)
   const [genreDialogOpen, setGenreDialogOpen] = useState(false)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [calendarOpen, setCalendarOpen] = useState(false)
   const [errors, setErrors] = useState<MovieFieldErrors>({})
   const [submitError, setSubmitError] = useState('')
@@ -487,7 +489,7 @@ export function MovieFormPage(props: MovieFormPageProps) {
               <button
                 type="button"
                 className="admin-text-danger"
-                onClick={() => deletion.remove(movie)}
+                onClick={() => setDeleteDialogOpen(true)}
                 disabled={Boolean(deletion.deletingId) || submitting}
               >
                 {deletion.deletingId ? '削除中…' : 'この映画を削除'}
@@ -506,6 +508,14 @@ export function MovieFormPage(props: MovieFormPageProps) {
         </div>
       </form>
 
+      {deleteDialogOpen && movie && (
+        <MovieDeleteDialog
+          movie={movie}
+          busy={Boolean(deletion.deletingId)}
+          onCancel={() => setDeleteDialogOpen(false)}
+          onConfirm={() => void deletion.remove(movie).finally(() => setDeleteDialogOpen(false))}
+        />
+      )}
       {genreDialogOpen && (
         <GenreDialog options={genreOptions} selected={values.genres} onClose={closeGenreDialog} onApply={applyGenres} />
       )}
