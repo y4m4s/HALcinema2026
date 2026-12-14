@@ -49,8 +49,12 @@ export function renderBreadcrumb() {
   anchor.parentNode.insertBefore(breadcrumb, anchor)
 }
 
+export function escapeCatalogText(value: string | number) {
+  return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
+}
+
 export function badge(text: string | number, isRating = false) {
   const color = isRating ? 'var(--red2)' : 'var(--text2)'
   const border = isRating ? 'var(--red2)' : 'var(--border2)'
-  return `<span style="font-family:var(--mono);font-size:10px;letter-spacing:.1em;border:1px solid ${border};color:${color};padding:3px 8px;display:inline-block">${text}</span>`
+  return `<span style="font-family:var(--mono);font-size:10px;letter-spacing:.1em;border:1px solid ${border};color:${color};padding:3px 8px;display:inline-block">${escapeCatalogText(text)}</span>`
 }

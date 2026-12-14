@@ -281,6 +281,9 @@ func (s *reservationStore) init(ctx context.Context) error {
 	if err := s.migrateReservationSeatHistory(ctx); err != nil {
 		return err
 	}
+	if _, err := newMovieStore(s.db); err != nil {
+		return err
+	}
 	if _, err := newScheduleStore(s.db); err != nil {
 		return err
 	}
@@ -956,7 +959,7 @@ func (s *reservationStore) SchedulesAvailability(ctx context.Context) ([]schedul
 
 	rows, err := s.db.QueryContext(
 		ctx,
-		`SELECT sch.id, sch.movie_id, sch.screen_id, sch.start_at, sch.end_at,
+		`SELECT sch.id, sch.movie_id, sch.screen_id, datetime(sch.start_at,'+9 hours'), datetime(sch.end_at,'+9 hours'),
 		        (SELECT COUNT(*)
 		           FROM seats AS seat
 		          WHERE seat.screen_id = sch.screen_id
@@ -972,7 +975,7 @@ func (s *reservationStore) SchedulesAvailability(ctx context.Context) ([]schedul
 		            )) AS reserved
 		   FROM schedules AS sch
 		   JOIN screens AS scr ON scr.id = sch.screen_id
-		  WHERE sch.status = 'published' AND unixepoch(sch.end_at) > unixepoch(?)
+		  JOIN movies m ON m.id=sch.movie_id AND m.publication='published' AND m.status='now' WHERE sch.status = 'published' AND unixepoch(sch.end_at) > unixepoch(?)
 		  ORDER BY sch.start_at, sch.id`,
 		now,
 		s.bookingNow().UTC().Format(time.RFC3339),
@@ -1376,7 +1379,7 @@ func (s *reservationStore) Create(ctx context.Context, req reservationCreateRequ
 	// administrator may have changed/cancelled the showtime during the lookup.
 	var bookable int
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM schedules
-		WHERE id = ? AND movie_id = ? AND screen_id = ? AND start_at = ? AND status = 'published'
+		WHERE id = ? AND movie_id = ? AND screen_id = ? AND start_at = ? AND status = 'published' AND movie_id IN (SELECT id FROM movies WHERE publication='published' AND status='now')
 		AND unixepoch(end_at) > unixepoch(?)`,
 		showtime.id, showtime.movieID, showtime.screenID, showtime.startAt, s.bookingNow().UTC().Format(time.RFC3339)).Scan(&bookable); err != nil {
 		return reservationCreateResponse{}, err
@@ -1746,9 +1749,9 @@ func (s *reservationStore) resolveShowtime(ctx context.Context, req reservationC
 		   FROM schedules
 		  WHERE movie_id = ?
 		    AND screen_id = ?
-		    AND substr(start_at, 1, 10) = ?
-		    AND substr(start_at, 12, 5) = ?
-		    AND status = 'published'
+		    AND date(start_at,'+9 hours') = ?
+		    AND strftime('%H:%M',start_at,'+9 hours') = ?
+		    AND status = 'published' AND movie_id IN (SELECT id FROM movies WHERE publication='published' AND status='now')
 		    AND unixepoch(end_at) > unixepoch(?)
 		  LIMIT 1`,
 		movieID,

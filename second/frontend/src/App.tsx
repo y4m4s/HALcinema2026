@@ -1,3 +1,4 @@
+import { loadCatalog } from './page-scripts/catalog'
 ﻿import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Layout } from './components/Layout'
 import { renderBreadcrumb } from './page-scripts/common'
@@ -104,15 +105,31 @@ function App() {
     document.body.className = page.bodyClass
     installStyles(page.styles)
 
-    root.innerHTML = page.html
-
-    rewriteDom(root)
-    renderBreadcrumb()
-    rewriteDom(root)
-    const cleanupPage = pageRunners[route.key]?.()
-    rewriteDom(root)
-
-    return () => cleanupPage?.()
+    const controller = new AbortController()
+    let cleanupPage: void | (() => void)
+    const render = async () => {
+      if (['index', 'works', 'detail', 'schedule', 'booking'].includes(route.key)) {
+        root.textContent = '上映情報を読み込んでいます…'
+        try {
+          await loadCatalog(controller.signal)
+        } catch {
+          if (!controller.signal.aborted) root.textContent = '上映情報を取得できませんでした。ページを再読み込みしてください。'
+          return
+        }
+        if (controller.signal.aborted) return
+      }
+      root.innerHTML = page.html
+      rewriteDom(root)
+      renderBreadcrumb()
+      rewriteDom(root)
+      cleanupPage = pageRunners[route.key]?.()
+      rewriteDom(root)
+    }
+    void render()
+    return () => {
+      controller.abort()
+      cleanupPage?.()
+    }
   }, [page, route.key, route.search])
 
   return (

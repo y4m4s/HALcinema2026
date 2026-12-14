@@ -1,6 +1,6 @@
 /* eslint-disable */
 // @ts-nocheck
-import { MOVIES, formatScreeningStartDate, getMovieStatus } from './data'
+import { MOVIES, formatScreeningStartDate, getMovieStatus } from './catalog'
 
 export function runWorks() {
 function escapeHtml(str) {
