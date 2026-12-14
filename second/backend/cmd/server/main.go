@@ -76,6 +76,7 @@ func main() {
 			})
 		})
 
+		api.GET("/catalog", catalogHandler(movieStore, reservationStore))
 		registerMemberRoutes(api, memberStore)
 		registerReservationRoutes(api, reservationStore, memberStore)
 		registerAdminRoutes(api, auth, reservationStore, movieStore, posters, salesStore, schedules)

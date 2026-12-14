@@ -142,6 +142,7 @@ export function MovieListPage() {
                   </td>
                   <td className="admin-table__title">
                     <a className="admin-table__name movie-list-row__link" href={`/admin/movies/${movie.id}/edit`} aria-label={`${movie.title}の詳細・編集画面を開く`}>{movie.title}</a>
+                    <small style={{ display: 'block' }}>掲載設定　{{ draft: '下書き', published: '公開', hidden: '非公開' }[movie.publication]}</small>
                     {movie.titleEn && <p className="admin-table__en">{movie.titleEn}</p>}
                   </td>
                   <td className="admin-table__date" data-label="公開日">

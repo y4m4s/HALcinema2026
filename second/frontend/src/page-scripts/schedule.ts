@@ -1,6 +1,8 @@
 /* eslint-disable */
 // @ts-nocheck
-import { MOVIES, SCREENS, DATES, TODAY_DATE, formatDateLabel, getMovieScreenSchedules, getMovieStatus, isMoviePlayingOn } from './data'
+import { escapeCatalogText as safe } from './common'
+import { screeningsOn } from './movie-data'
+import { MOVIES, SCREENS, DATES, TODAY_DATE, formatDateLabel, getMovieStatus, isMoviePlayingOn } from './catalog'
 import { datePagerHtml, setupDatePager } from './date-pager'
 
 export function runSchedule() {
@@ -13,22 +15,6 @@ const nowShowing = MOVIES.filter(m => getMovieStatus(m) === 'now');
   let movieDateIdx = 0;
   // 遷移直後の位置合わせを止めるための後片付け関数 (作品指定で開いたときだけ設定される)
   let stopFollowingOnLeave = null;
-  // 上映回ごとの予約状況をDBから取得し `作品ID-スクリーン-開始時刻` で引けるようにする。
-  // 取得できた回はモックの status を上書きし、失敗時はモック値のまま表示する。
-  const availabilityByKey = new Map();
-  // 画面離脱時に取得中のリクエストを打ち切る
-  const availabilityAbort = new AbortController();
-
-  // 同じ時刻でも日付が違えば別の上映回なので、日付までキーに含める。
-  function slotKey(movieId, screen, date, start) {
-    return `${movieId}-${screen}-${date}-${start}`;
-  }
-
-  function resolveSlotStatus(movie, screen, date, slot) {
-    const live = availabilityByKey.get(slotKey(movie.id, screen, date, slot.start));
-    return live || slot.status || 'ok';
-  }
-
   function isPlayingDate(movie, date) {
     return isMoviePlayingOn(movie, date);
   }
@@ -38,22 +24,6 @@ const nowShowing = MOVIES.filter(m => getMovieStatus(m) === 'now');
     return idx < 0 ? 0 : idx;
   }
 
-  async function loadAvailability() {
-    try {
-      const res = await fetch('/api/schedules/availability', { signal: availabilityAbort.signal });
-      if (!res.ok) return;
-      const data = await res.json();
-      if (disposed) return;
-      if (!Array.isArray(data)) return;
-      availabilityByKey.clear();
-      data.forEach(function (item) {
-        availabilityByKey.set(slotKey(item.movieId, item.screen, item.date, item.start), item.status);
-      });
-      renderRows();
-    } catch (e) {
-      /* オフライン等ではモック表示にフォールバック */
-    }
-  }
   const viewTabs = document.getElementById('view-tabs');
   function onViewTabsClick(e) {
     const btn = e.target.closest('.view-tab');
@@ -111,15 +81,15 @@ const nowShowing = MOVIES.filter(m => getMovieStatus(m) === 'now');
       root.innerHTML = '<div class="movie-tabs">' +
         nowShowing.map((m, i) => {
           const poster = m.image
-            ? `<img class="movie-tab-poster" src="${m.image}" alt="${m.title}">`
+            ? `<img class="movie-tab-poster" src="${safe(m.image)}" alt="${safe(m.title)}">`
             : `<div class="movie-tab-poster-ph">${m.titleEn ? m.titleEn.slice(0, 6) : 'NO IMG'}</div>`;
           return `
             <div class="movie-tab-card${i === movieIdx ? ' active' : ''}" data-idx="${i}">
               ${poster}
               ${/*
               <div class="movie-tab-body">
-                <div class="movie-tab-title">${m.title}</div>
-                <div class="movie-tab-meta">${m.rating} · ${m.duration}分</div>
+                <div class="movie-tab-title">${safe(m.title)}</div>
+                <div class="movie-tab-meta">${safe(m.rating)} · ${m.duration}分</div>
               </div>
               */''}
             </div>`;
@@ -143,10 +113,11 @@ const nowShowing = MOVIES.filter(m => getMovieStatus(m) === 'now');
       el.innerHTML = `<div class="schedule-heading">${formatDateLabel(DATES[dateIdx])} の上映スケジュール</div>`;
     } else {
       const m = nowShowing[movieIdx];
+      if (!m) { el.textContent = '上映中の作品はありません'; return; }
       // 初期表示などで非上映日が選ばれている場合は最初の上映日に寄せる
       if (!isPlayingDate(m, DATES[movieDateIdx])) movieDateIdx = firstPlayingDateIdx(m);
       el.innerHTML = `
-        <div class="schedule-heading">${m.title} の上映スケジュール</div>
+        <div class="schedule-heading">${safe(m.title)} の上映スケジュール</div>
         ${datePagerHtml(`<div class="sub-tabs movie-date-tabs" id="movie-date-tabs">
           ${DATES.map((d, i) => {
             const playing = isPlayingDate(m, d);
@@ -191,6 +162,7 @@ const nowShowing = MOVIES.filter(m => getMovieStatus(m) === 'now');
       el.innerHTML = movies.map((m, i) => renderMovieCard(m, i, DATES[dateIdx])).join('');
     } else {
       const m = nowShowing[movieIdx];
+      if (!m) { el.textContent = '上映中の作品はありません'; return; }
       const isPlaying = isPlayingDate(m, DATES[movieDateIdx]);
       if (!isPlaying) {
         el.innerHTML = emptyHtml('この日は上映がありません', 'NO SCREENINGS ON THIS DATE');
@@ -200,20 +172,16 @@ const nowShowing = MOVIES.filter(m => getMovieStatus(m) === 'now');
     }
   }
 
-  function getScreenSchedules(m) {
-    return getMovieScreenSchedules(m);
-  }
-
   function renderMovieCard(m, idx, date) {
     const delay = (idx * 0.07).toFixed(2);
     const imgInner = m.image
-      ? `<img src="${m.image}" alt="${m.title}">`
+      ? `<img src="${safe(m.image)}" alt="${safe(m.title)}">`
       : '<div class="movie-thumb-placeholder">NO IMAGE</div>';
     const imgHtml = `<a href="detail.html?id=${m.id}" class="movie-thumb-link">${imgInner}</a>`;
 
-    const theatersHtml = getScreenSchedules(m).map(function (sc) {
+    const theatersHtml = screeningsOn(m, date).map(function (sc) {
       const slotsHtml = sc.slots.map(function (slot) {
-        const status = resolveSlotStatus(m, sc.screen, date, slot);
+        const status = slot.status;
         const statusClass = status === 'soldout' ? 'soldout' : status === 'few' ? 'few' : 'ok';
         const statusText  = status === 'soldout' ? '販売終了' : status === 'few' ? '△残りわずか' : '◎余裕あり';
         const slotInner = `
@@ -244,17 +212,17 @@ const nowShowing = MOVIES.filter(m => getMovieStatus(m) === 'now');
     const noteText = m.note || '—';
 
     // レーティングとジャンルは 760px 以下のカードだけで表示する (CSS 側で出し分け)
-    const ratingHtml = m.rating ? `<span class="movie-card-rating">${m.rating}</span>` : '';
+    const ratingHtml = m.rating ? `<span class="movie-card-rating">${safe(m.rating)}</span>` : '';
     const genres = Array.isArray(m.genre) ? m.genre : [];
     const genresHtml = genres.length
-      ? `<div class="movie-card-genres">${genres.map(g => `<span>${g}</span>`).join('')}</div>`
+      ? `<div class="movie-card-genres">${genres.map(g => `<span>${safe(g)}</span>`).join('')}</div>`
       : '';
 
     return `
       <div class="movie-card" style="--card-delay: ${delay}s">
         <div class="movie-card-header">
           <div class="movie-card-title-wrap">
-            <a href="detail.html?id=${m.id}" class="movie-card-title">${m.title}</a>
+            <a href="detail.html?id=${m.id}" class="movie-card-title">${safe(m.title)}</a>
             <div class="movie-card-meta">
               ${ratingHtml}
               <span class="movie-card-duration">本編 ${m.duration}分</span>
@@ -358,12 +326,12 @@ const nowShowing = MOVIES.filter(m => getMovieStatus(m) === 'now');
     stopFollowingOnLeave = stopFollowing;
   }
 
-  loadAvailability();
+
 
   return function cleanupSchedule() {
     disposed = true;
     if (stopFollowingOnLeave) stopFollowingOnLeave();
-    availabilityAbort.abort();
+
     viewTabs.removeEventListener('click', onViewTabsClick);
     if (fadeTimer) window.clearTimeout(fadeTimer);
   };

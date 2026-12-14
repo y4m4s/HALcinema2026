@@ -45,6 +45,7 @@ type adminMovie struct {
 	PosterURL          string   `json:"posterUrl"`
 	ScreeningStartDate string   `json:"screeningStartDate"`
 	Status             string   `json:"status"`
+	Publication        string   `json:"publication"`
 	UpdatedAt          string   `json:"updatedAt"`
 }
 
@@ -58,6 +59,7 @@ type adminMovieInput struct {
 	Cast               []string `json:"cast"`
 	Synopsis           string   `json:"synopsis"`
 	Status             string   `json:"status"`
+	Publication        string   `json:"publication"`
 }
 
 // 項目ごとのエラー。キーはフロントの入力欄名に合わせる。
@@ -89,6 +91,7 @@ func (s *movieStore) migrate(ctx context.Context) error {
 	}
 	defer rows.Close()
 
+	hasPublication := false
 	found, hasStatus := false, false
 	for rows.Next() {
 		var (
@@ -100,6 +103,9 @@ func (s *movieStore) migrate(ctx context.Context) error {
 			return err
 		}
 		found = true
+		if name == "publication" {
+			hasPublication = true
+		}
 		if name == "status" {
 			hasStatus = true
 		}
@@ -109,6 +115,11 @@ func (s *movieStore) migrate(ctx context.Context) error {
 	}
 	if !found {
 		return errReservationSchemaMissing
+	}
+	if !hasPublication {
+		if _, err = s.db.ExecContext(ctx, `ALTER TABLE movies ADD COLUMN publication TEXT NOT NULL DEFAULT 'published' CHECK(publication IN ('draft','published','hidden'))`); err != nil {
+			return err
+		}
 	}
 	if hasStatus {
 		return nil
@@ -133,6 +144,11 @@ func normalizeMovieInput(in adminMovieInput) (adminMovieInput, error) {
 
 	if !movieRatings[in.Rating] {
 		fields["rating"] = "年齢制限を選択してください"
+	}
+	switch in.Publication {
+	case "", "published", "draft", "hidden":
+	default:
+		fields["publication"] = "掲載状態を選択してください"
 	}
 	if !movieStatuses[in.Status] {
 		fields["status"] = "状態を選択してください"
@@ -201,7 +217,7 @@ func normalizeMovieInput(in adminMovieInput) (adminMovieInput, error) {
 const adminMovieSelect = `
 	SELECT m.id, m.title, COALESCE(m.title_en, ''), COALESCE(m.rating, ''), m.duration_min,
 	       COALESCE(m.genre, ''), COALESCE(d.name, ''), COALESCE(m.synopsis, ''),
-	       COALESCE(m.poster_url, ''), m.screening_start_date, m.status, m.updated_at
+	       COALESCE(m.poster_url, ''), m.screening_start_date, m.status, m.publication, m.updated_at
 	  FROM movies AS m
 	  LEFT JOIN people AS d ON d.id = m.director_person_id`
 
@@ -210,7 +226,7 @@ func scanAdminMovie(scanner interface{ Scan(...any) error }) (adminMovie, error)
 	err := scanner.Scan(
 		&movie.ID, &movie.Title, &movie.TitleEn, &movie.Rating, &movie.DurationMin,
 		&movie.Genre, &movie.Director, &movie.Synopsis,
-		&movie.PosterURL, &movie.ScreeningStartDate, &movie.Status, &movie.UpdatedAt,
+		&movie.PosterURL, &movie.ScreeningStartDate, &movie.Status, &movie.Publication, &movie.UpdatedAt,
 	)
 	movie.Cast = []string{}
 	return movie, err
@@ -313,10 +329,10 @@ func (s *movieStore) Create(ctx context.Context, in adminMovieInput, posterURL s
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO movies (
 			id, director_person_id, main_actor_person_id, title, rating, duration_min,
-			poster_url, synopsis, genre, screening_start_date, status
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			poster_url, synopsis, genre, screening_start_date, status, publication
+		) VALUES (?,?,?,?,?,?,?,?,?,?,?,COALESCE(NULLIF(?,''),'draft'))`,
 		id, directorID, firstPersonID(castIDs), in.Title, in.Rating, in.DurationMin,
-		nullIfEmpty(posterURL), nullIfEmpty(in.Synopsis), nullIfEmpty(in.Genre), in.ScreeningStartDate, in.Status,
+		nullIfEmpty(posterURL), nullIfEmpty(in.Synopsis), nullIfEmpty(in.Genre), in.ScreeningStartDate, in.Status, in.Publication,
 	)
 	if err != nil {
 		return adminMovie{}, err
@@ -344,8 +360,9 @@ func (s *movieStore) Update(ctx context.Context, id string, in adminMovieInput, 
 	}
 	defer tx.Rollback()
 
+	var oldDuration int
 	var oldPoster sql.NullString
-	if err := tx.QueryRowContext(ctx, `SELECT poster_url FROM movies WHERE id = ?`, id).Scan(&oldPoster); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT poster_url,duration_min FROM movies WHERE id = ?`, id).Scan(&oldPoster, &oldDuration); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return adminMovie{}, "", errMovieNotFound
 		}
@@ -357,6 +374,11 @@ func (s *movieStore) Update(ctx context.Context, id string, in adminMovieInput, 
 		return adminMovie{}, "", err
 	}
 
+	if oldDuration != in.DurationMin {
+		if err := resizeShowings(ctx, tx, id, in.DurationMin); err != nil {
+			return adminMovie{}, "", err
+		}
+	}
 	newPoster := oldPoster
 	if posterURL != "" {
 		newPoster = sql.NullString{String: posterURL, Valid: true}
@@ -364,11 +386,11 @@ func (s *movieStore) Update(ctx context.Context, id string, in adminMovieInput, 
 	_, err = tx.ExecContext(ctx, `
 		UPDATE movies
 		   SET director_person_id = ?, main_actor_person_id = ?, title = ?, rating = ?, duration_min = ?,
-		       poster_url = ?, synopsis = ?, genre = ?, screening_start_date = ?, status = ?,
+		       poster_url = ?, synopsis = ?, genre = ?, screening_start_date = ?, status = ?, publication = COALESCE(NULLIF(?,''),publication),
 		       updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
 		 WHERE id = ?`,
 		directorID, firstPersonID(castIDs), in.Title, in.Rating, in.DurationMin,
-		newPoster, nullIfEmpty(in.Synopsis), nullIfEmpty(in.Genre), in.ScreeningStartDate, in.Status, id,
+		newPoster, nullIfEmpty(in.Synopsis), nullIfEmpty(in.Genre), in.ScreeningStartDate, in.Status, in.Publication, id,
 	)
 	if err != nil {
 		return adminMovie{}, "", err

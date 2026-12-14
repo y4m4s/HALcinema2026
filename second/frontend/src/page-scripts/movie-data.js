@@ -29,6 +29,7 @@ export function getDateWeekday(value) {
 }
 
 export function isMoviePlayingOn(movie, value) {
+  if (movie?.status) return movie.screenSchedules.some(group => group.slots.some(slot => slot.date === value))
   if (!Array.isArray(movie?.playingDays)) return true
   const weekday = getDateWeekday(value)
   return weekday >= 0 && movie.playingDays.includes(weekday)
@@ -41,6 +42,7 @@ export function isCurseServiceDay(value) {
 }
 
 export function getMovieStatus(movie, today = todayDateOnly()) {
+  if (movie?.status) return movie.status
   const screeningStartDate = parseDateOnly(movie?.screeningStartDate)
   if (!screeningStartDate) return 'now'
   return screeningStartDate > today ? 'coming' : 'now'
@@ -81,4 +83,11 @@ export function getMovieScreenSchedules(movie) {
 
   if (!screens.length || !slots.length) return []
   return screens.map((screen) => ({ screen, slots: slots.map((slot) => ({ ...slot })) }))
+}
+
+// 日付が異なれば、同じスクリーン・開始時刻でも別の上映回として扱う。
+export function screeningsOn(movie, date) {
+  return getMovieScreenSchedules(movie)
+    .map(group => ({ ...group, slots: group.slots.filter(slot => slot.date === date) }))
+    .filter(group => group.slots.length > 0)
 }
