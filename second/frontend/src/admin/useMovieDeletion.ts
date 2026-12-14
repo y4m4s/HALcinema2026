@@ -3,7 +3,7 @@ import { AdminApiError } from './api/client'
 import { deleteMovie } from './api/movies'
 import type { AdminMovie } from './types'
 
-// 確認ダイアログは挟まず、押したらすぐに削除する。
+// 削除処理。確認は呼び出し側で MovieDeleteDialog を表示してから行う。
 export function useMovieDeletion(onDeleted: (movie: AdminMovie) => void) {
   const [deletingId, setDeletingId] = useState('')
   const [error, setError] = useState('')
