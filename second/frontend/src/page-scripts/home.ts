@@ -1,6 +1,7 @@
 /* eslint-disable */
 // @ts-nocheck
-import { MOVIES, NEWS, formatScreeningStartDate, getMovieScreens, getMovieStatus } from './data'
+import { escapeCatalogText as safe } from './common'
+import { MOVIES, NEWS, formatScreeningStartDate, getMovieScreens, getMovieStatus } from './catalog'
 import { badge } from './common'
 
 export function runHome() {
@@ -107,20 +108,20 @@ export function runHome() {
   document.getElementById('now-showing-grid').innerHTML = nowShowingPreview.map(m => `
     <a href="detail.html?id=${m.id}" class="movie-card">
       ${m.image
-        ? `<img src="${m.image}" alt="${m.title}" class="movie-card-poster">`
+        ? `<img src="${safe(m.image)}" alt="${safe(m.title)}" class="movie-card-poster">`
         : `<div class="movie-card-poster-placeholder"><span class="ph-label">poster</span></div>`}
       <div class="movie-card-overlay">
         <button class="movie-card-overlay-btn">詳細を見る</button>
       </div>
       <div class="movie-card-body">
-        <div class="movie-card-rating">${m.rating}</div>
-        <div class="movie-card-title">${m.title}</div>
+        <div class="movie-card-rating">${safe(m.rating)}</div>
+        <div class="movie-card-title">${safe(m.title)}</div>
         <div class="movie-card-meta">
           <span>${m.duration}分</span>
           <span>${formatScreens(m)}</span>
         </div>
         <div class="movie-card-genres">
-          ${m.genre.map(g => `<span class="genre-tag">${g}</span>`).join('')}
+          ${m.genre.map(g => `<span class="genre-tag">${safe(g)}</span>`).join('')}
         </div>
       </div>
     </a>
@@ -131,18 +132,18 @@ export function runHome() {
     <a href="detail.html?id=${m.id}" class="coming-card">
       <div class="coming-poster-wrap">
         ${m.image
-          ? `<img src="${m.image}" alt="${m.title}" class="coming-poster">`
+          ? `<img src="${safe(m.image)}" alt="${safe(m.title)}" class="coming-poster">`
           : `<div class="coming-poster-placeholder">NO IMAGE</div>`}
       </div>
       <div class="coming-body">
         <div class="coming-release">${formatScreeningStartDate(m)} 上映開始予定</div>
-        <div class="coming-title">${m.title}</div>
-        <div class="coming-title-en">${m.titleEn}</div>
+        <div class="coming-title">${safe(m.title)}</div>
+        <div class="coming-title-en">${safe(m.titleEn)}</div>
         <div class="coming-badges">
           ${badge(m.rating, true)}
           ${m.genre.map(g => badge(g)).join('')}
         </div>
-        <p class="coming-synopsis">${truncateText(m.synopsis, comingSynopsisLimit)}</p>
+        <p class="coming-synopsis">${safe(truncateText(m.synopsis, comingSynopsisLimit))}</p>
       </div>
     </a>
   `).join('');

@@ -1,5 +1,13 @@
 import type { MovieStatus } from './types'
 
+export const ADMIN_SCREEN_NAMES = {
+  movies: '映画情報一覧',
+  schedules: 'スケジュール管理',
+  scheduleNew: 'スケジュール登録画面',
+  scheduleEdit: 'スケジュール編集画面',
+  reservations: '座席予約管理',
+} as const
+
 export const STATUS_OPTIONS: { value: MovieStatus; label: string; en: string }[] = [
   { value: 'now', label: '上映中', en: 'NOW SHOWING' },
   { value: 'coming', label: '公開予定', en: 'COMING SOON' },

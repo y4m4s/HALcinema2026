@@ -1,5 +1,5 @@
 import { SCREEN_SEAT_LAYOUTS, rowLabel } from '../../../data/seatLayout'
-import type { AdminSeat } from '../../reservationApi'
+import type { AdminSeat } from '../../reservationTypes'
 
 function capacityForScreen(screenId: string) {
   const number = Number(screenId.match(/\d+$/)?.[0])

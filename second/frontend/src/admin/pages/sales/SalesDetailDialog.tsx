@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatCount, formatJstDateTime, formatJstShowtime, formatYen } from '../../format'
-import { getSalesTransactionDetail } from '../../salesApi'
+import { getSalesTransactionDetail } from '../../api/sales'
 import { useSalesResource } from './useSalesQuery'
 
 type SalesDetailDialogProps = {

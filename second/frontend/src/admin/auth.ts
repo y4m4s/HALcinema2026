@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { AdminExpiry } from './adminActivity'
+import { logout } from './api/auth'
 
 export type AdminSession = AdminExpiry & { admin: { id: number; loginId: string }; csrfToken: string }
 export const AdminSessionContext = createContext<AdminSession | null>(null)
@@ -25,8 +26,7 @@ export function showAdminLogin() {
 }
 
 export async function logoutAdmin() {
-  const response = await adminFetch('/api/admin/auth/logout', { method: 'POST' })
-  if (!response.ok && response.status !== 401) throw new Error('ログアウトに失敗しました。再度お試しください。')
+  await logout()
   setAdminSession(null)
   window.location.replace('/admin/login')
 }

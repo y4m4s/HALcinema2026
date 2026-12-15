@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { listMovies } from '../../api'
+import { listMovies } from '../../api/movies'
 import { AdminLayout } from '../../components/AdminLayout'
 import { Poster } from '../../components/Poster'
 import { StatusBadge } from '../../components/StatusBadge'
-import { PAGE_SIZE, STATUS_OPTIONS } from '../../constants'
+import { ADMIN_SCREEN_NAMES, PAGE_SIZE, STATUS_OPTIONS } from '../../constants'
 import { formatDotDate } from '../../format'
 import { takeFlashMessage } from '../../navigation'
 import type { AdminMovie, MovieStatus } from '../../types'
@@ -57,7 +57,7 @@ export function MovieListPage() {
     <AdminLayout
       active="movies"
       eyebrow="ADMIN / MOVIES"
-      title="映画情報管理"
+      title={ADMIN_SCREEN_NAMES.movies}
       actions={
         <a className="admin-btn admin-btn--primary" href="/admin/movies/new">
           ＋ 映画を追加
@@ -142,6 +142,7 @@ export function MovieListPage() {
                   </td>
                   <td className="admin-table__title">
                     <a className="admin-table__name movie-list-row__link" href={`/admin/movies/${movie.id}/edit`} aria-label={`${movie.title}の詳細・編集画面を開く`}>{movie.title}</a>
+                    <small style={{ display: 'block' }}>掲載設定　{{ draft: '下書き', published: '公開', hidden: '非公開' }[movie.publication]}</small>
                     {movie.titleEn && <p className="admin-table__en">{movie.titleEn}</p>}
                   </td>
                   <td className="admin-table__date" data-label="公開日">

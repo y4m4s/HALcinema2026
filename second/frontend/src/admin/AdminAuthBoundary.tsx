@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type PropsWithChildren } from 'react'
-import { adminFetch, AdminSessionContext, setAdminSession, showAdminLogin, type AdminSession } from './auth'
-import { createAdminActivityTracker, type AdminExpiry } from './adminActivity'
+import { AdminSessionContext, setAdminSession, showAdminLogin, type AdminSession } from './auth'
+import { createAdminActivityTracker } from './adminActivity'
+import { getAuthExpiry, getAuthMe, login, postActivity } from './api/auth'
 import './admin.css'
 
 export function AdminAuthBoundary({ children }: PropsWithChildren) {
@@ -23,12 +24,9 @@ export function AdminAuthBoundary({ children }: PropsWithChildren) {
     let cancelled = false
     async function check() {
       try {
-        const response = await fetch('/api/admin/auth/me', { credentials: 'same-origin', cache: 'no-store' })
+        const data = await getAuthMe()
         if (cancelled) return
-        if (response.status === 401) { setAdminSession(null); showAdminLogin(); return }
-        if (!response.ok) throw new Error()
-        const data = await response.json() as AdminSession
-        if (cancelled) return
+        if (!data) { setAdminSession(null); showAdminLogin(); return }
         if (window.location.pathname.replace(/\/+$/, '') === '/admin/login') { window.location.replace('/admin'); return }
         setAdminSession(data); setSession(data)
       } catch { if (!cancelled) setCheckError('認証状態を確認できませんでした。接続を確認して再試行してください。') }
@@ -40,17 +38,11 @@ export function AdminAuthBoundary({ children }: PropsWithChildren) {
 
   useEffect(() => {
     if (!session) return
-    async function requestExpiry(path: string, method: string): Promise<AdminExpiry | null> {
-      const response = await adminFetch(path, { method })
-      if (response.status === 401) return null
-      if (!response.ok) throw new Error('認証状態を確認できませんでした。')
-      return response.json() as Promise<AdminExpiry>
-    }
     const tracker = createAdminActivityTracker(session, {
       now: Date.now,
       schedule: (callback, delay) => { const id = window.setTimeout(callback, delay); return () => window.clearTimeout(id) },
-      sendActivity: () => requestExpiry('/api/admin/auth/activity', 'POST'),
-      checkSession: () => requestExpiry('/api/admin/auth/me', 'GET'),
+      sendActivity: postActivity,
+      checkSession: getAuthExpiry,
       onExpired: () => { setAdminSession(null); setSession(null); showAdminLogin() },
     })
     const onInput = (event: Event) => { if (event.isTrusted) void tracker.activity() }
@@ -67,17 +59,12 @@ export function AdminAuthBoundary({ children }: PropsWithChildren) {
     }
   }, [session])
 
-  async function login(event: FormEvent<HTMLFormElement>) {
+  async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     setSubmitting(true); setError('')
     try {
-      const response = await fetch('/api/admin/auth/login', {
-        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: form.get('id'), password: form.get('password') }),
-      })
-      const data = await response.json() as AdminSession & { error?: string }
-      if (!response.ok) throw new Error(data.error || 'ログインに失敗しました。')
+      const data = await login(String(form.get('id') ?? ''), String(form.get('password') ?? ''))
       setAdminSession(data)
       const next = new URLSearchParams(window.location.search).get('next') ?? '/admin'
       // Only an internal admin URL may be used as the return destination.
@@ -96,7 +83,7 @@ export function AdminAuthBoundary({ children }: PropsWithChildren) {
     {checking ? <p role="status">認証状態を確認しています…</p> : checkError ? <>
       <p role="alert">{checkError}</p>
       <button className="admin-btn admin-btn--primary" onClick={() => { setCheckError(''); setChecking(true); setAttempt(value => value + 1) }}>再試行</button>
-    </> : <form className="admin-auth__form" onSubmit={login}>
+    </> : <form className="admin-auth__form" onSubmit={handleLogin}>
       <label className="admin-field"><span className="admin-field__label">ログインID</span>
         <input className="admin-input" name="id" autoComplete="username" required maxLength={128} autoFocus />
       </label>

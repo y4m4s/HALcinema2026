@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react'
-import { AdminApiError, createMovie, getMovie, updateMovie } from '../../api'
+import { AdminApiError } from '../../api/client'
+import { createMovie, getMovie, updateMovie } from '../../api/movies'
 import { AdminLayout } from '../../components/AdminLayout'
 import { GenreDialog } from '../../components/GenreDialog'
+import { MovieDeleteDialog } from '../../components/MovieDeleteDialog'
 import { ScheduleWeekPicker } from '../../components/ScheduleWeekPicker'
 import { GENRE_OPTIONS, POSTER_TYPES, RATING_OPTIONS, STATUS_OPTIONS, SYNOPSIS_MAX } from '../../constants'
 import { fileNameFromUrl, formatDateTime, formatFileSize, isValidDate, todayJst } from '../../format'
@@ -20,6 +22,7 @@ type FormValues = {
   director: string
   cast: string
   synopsis: string
+  publication: MovieInput['publication']
   status: MovieStatus
 }
 
@@ -32,11 +35,12 @@ const EMPTY_VALUES: FormValues = {
   director: '',
   cast: '',
   synopsis: '',
+  publication: 'draft',
   status: 'coming',
 }
 
 const FIELD_ORDER: (keyof MovieInput)[] = [
-  'poster', 'status', 'title', 'rating', 'screeningStartDate', 'durationMin', 'genre', 'director', 'cast', 'synopsis',
+  'poster', 'publication', 'status', 'title', 'rating', 'screeningStartDate', 'durationMin', 'genre', 'director', 'cast', 'synopsis',
 ]
 
 // DBにはジャンルを "ホラー,謎" のようなカンマ区切りで保存している。
@@ -54,6 +58,7 @@ function valuesFromMovie(movie: AdminMovie): FormValues {
     director: movie.director,
     cast: movie.cast.join('、'),
     synopsis: movie.synopsis,
+    publication: movie.publication,
     status: movie.status,
   }
 }
@@ -68,6 +73,7 @@ function toInput(values: FormValues, poster: File | null): MovieInput {
     director: values.director,
     cast: values.cast.split(/[、,]/).map((name) => name.trim()).filter(Boolean),
     synopsis: values.synopsis,
+    publication: values.publication,
     status: values.status,
     poster,
   }
@@ -123,6 +129,7 @@ export function MovieFormPage(props: MovieFormPageProps) {
   const [posterPreview, setPosterPreview] = useState('')
   const [dragging, setDragging] = useState(false)
   const [genreDialogOpen, setGenreDialogOpen] = useState(false)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [calendarOpen, setCalendarOpen] = useState(false)
   const [errors, setErrors] = useState<MovieFieldErrors>({})
   const [submitError, setSubmitError] = useState('')
@@ -318,7 +325,7 @@ export function MovieFormPage(props: MovieFormPageProps) {
               )}
             </div>
 
-            <Field id={fieldId('status')} label="状態" error={errors.status} className="admin-form__status">
+            <Field id={fieldId('status')} label="上映状態" error={errors.status} className="admin-form__status">
               <div className="admin-select">
                 <select
                   id={fieldId('status')}
@@ -339,6 +346,17 @@ export function MovieFormPage(props: MovieFormPageProps) {
           </div>
 
           <div className="admin-form__fields">
+            <Field id={fieldId('publication')} label="サイト掲載" error={errors.publication}>
+              <div className="admin-select">
+                <select id={fieldId('publication')} value={values.publication}
+                  onChange={event => setValue('publication', event.target.value as MovieInput['publication'])}>
+                  <option value="draft">下書き</option>
+                  <option value="published">公開</option>
+                  <option value="hidden">非公開</option>
+                </select>
+              </div>
+              <small>公開中の作品のみ掲載します。上映終了後は掲載と新規予約を停止します。</small>
+            </Field>
             <Field id={fieldId('title')} label="タイトル" error={errors.title}>
               <input
                 id={fieldId('title')}
@@ -402,6 +420,7 @@ export function MovieFormPage(props: MovieFormPageProps) {
                   aria-describedby={describedBy(fieldId('duration'), errors.durationMin)}
                   onChange={(event) => setValue('durationMin', event.target.value)}
                 />
+              {isEdit && <small>変更すると今後の上映回の終了時刻も変わります。上映中・予約履歴あり・時間重複の場合は保存できません。</small>}
               </Field>
             </div>
 
@@ -486,7 +505,7 @@ export function MovieFormPage(props: MovieFormPageProps) {
               <button
                 type="button"
                 className="admin-text-danger"
-                onClick={() => deletion.remove(movie)}
+                onClick={() => setDeleteDialogOpen(true)}
                 disabled={Boolean(deletion.deletingId) || submitting}
               >
                 {deletion.deletingId ? '削除中…' : 'この映画を削除'}
@@ -505,6 +524,14 @@ export function MovieFormPage(props: MovieFormPageProps) {
         </div>
       </form>
 
+      {deleteDialogOpen && movie && (
+        <MovieDeleteDialog
+          movie={movie}
+          busy={Boolean(deletion.deletingId)}
+          onCancel={() => setDeleteDialogOpen(false)}
+          onConfirm={() => void deletion.remove(movie).finally(() => setDeleteDialogOpen(false))}
+        />
+      )}
       {genreDialogOpen && (
         <GenreDialog options={genreOptions} selected={values.genres} onClose={closeGenreDialog} onApply={applyGenres} />
       )}

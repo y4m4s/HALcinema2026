@@ -29,6 +29,14 @@ bash ./second/db/init.sh
 
 スクリプトは内部で `go run ./cmd/dbinit` を呼び出し、`schema.sql` → `seed.sql` の順に適用します。`schema.sql` は各テーブルを `DROP TABLE IF EXISTS` してから作り直すため、**何度実行しても安全**です（毎回まっさらな初期データ状態に戻るので、DBをリセットしたいときにも使えます）。
 
+一般サイトの作品情報と上映枠は画面遷移・再読み込み時に `GET /api/catalog` から取得します。管理画面で保存後にサイトの再ビルドは不要です。既存DBはサーバー起動時に `movies.publication` を追加し、既存作品を「公開」として引き継ぎます。DBの再初期化は不要です。
+
+- 新規作品は「下書き」で開始します。「公開」にすると、上映状態が「上映中」「公開予定」の作品を掲載します。「非公開」「下書き」「上映終了」は掲載・新規予約を停止します。既存予約は残ります。
+- 予約対象は「上映中」の掲載作品に紐づく、公開済みで終了前の上映回です。上映状態は管理者が切り替えます。
+- 上映時間の変更時は未来の上映回（下書きを含む）の終了日時を再計算します。中止・終了済みは変更しません。対象に予約履歴がある場合、上映中の回がある場合、準備時間を含めて競合する場合は作品の変更全体を保存しません。
+
+以下は初期データ作成時の説明です。
+
 上映回（`schedules`）は、`db/seed.sql` に置いた「作品・スクリーン・開始時刻・上映曜日」のテンプレートを、上映週（`frontend/src/page-scripts/data.ts` の `DATES` と同じ7日間）の各日へ展開して作ります。テンプレートの内容は `data.ts` の `screenSchedules` と一致させる必要があり、ズレると `npm test` の「seed.sql の上映回テンプレートは data.ts の screenSchedules と一致する」が失敗します。
 
 > **既にDBを作成済みの場合**: 上映回の日付の持ち方を変更したため、以前のDBのままでは予約時に「指定された上映回が見つかりません」になります。初期化スクリプトを再実行してください（登録済みの会員・予約データは消えます）。
@@ -112,19 +120,19 @@ npm.cmd run dev
 管理画面は次の URL です。
 
 - `http://localhost:5173/admin` - ダッシュボード
-- 映画情報管理
-  - `http://localhost:5173/admin/movies` - 映画一覧
+- 映画
+  - `http://localhost:5173/admin/movies` - 映画情報一覧
   - `http://localhost:5173/admin/movies/new` - 新規映画登録
   - `http://localhost:5173/admin/movies/M001/edit` - 映画の編集（`M001` は作品ID）
-- `http://localhost:5173/admin/schedules` - 上映スケジュール一覧（日付・スクリーン・作品名・公開状態で検索）
-- `http://localhost:5173/admin/schedules/new` - 上映回登録
-- `http://localhost:5173/admin/schedules/157/edit` - 上映回編集（`157` は上映回ID）
+- `http://localhost:5173/admin/schedules` - スケジュール管理（日付・スクリーン・作品名・公開状態で検索）
+- `http://localhost:5173/admin/schedules/new` - スケジュール登録画面
+- `http://localhost:5173/admin/schedules/157/edit` - スケジュール編集画面（`157` は上映回ID）
 - `http://localhost:5173/admin/sales` - 売上管理（期間・集計基準・映画で絞り込み、映画別/上映回別/券種別/支払い方法別/割引の内訳、明細、CSV出力。条件は URL のクエリに保存される）
-- `http://localhost:5173/admin/reservations` - 上映回の座席状況、座席図からの予約詳細確認、予約の登録・編集・取消
+- `http://localhost:5173/admin/reservations` - 座席予約管理（上映回の座席状況、座席図からの予約詳細確認、予約の登録・編集・取消）
 
 管理画面のページは `frontend/src/admin/pages/` に機能ごとのフォルダで置いています（`movies/`・`schedules/`・`sales/`・`reservations/`）。URL は `frontend/src/admin/routes.ts`、表示するページは `frontend/src/admin/AdminApp.tsx`、サイドバーのメニューは `frontend/src/admin/components/AdminLayout.tsx` で設定します。
 
-管理画面の共通CSSは `frontend/src/admin/admin.css` を入口に、`styles/` のレイアウト・共通部品・フォーム・テーブルへ分割しています。機能固有のCSSは各ページの隣（`DashboardPage.css`、`movies/movies.css`、`schedules/schedules.css`、`sales/sales.css`、`reservations/reservations.css`）に置き、その機能から読み込みます。共用カレンダーと「今日の売上」カードは、それぞれ `ScheduleWeekPicker.css`・`SalesTodayCard.css` で管理します。
+管理画面の共通CSSは `frontend/src/admin/admin.css` を入口に、`styles/` のレイアウト・共通部品・フォーム・テーブルへ分割しています。機能固有のCSSは各ページの隣（`DashboardPage.css`、`movies/movies.css`、`schedules/schedules.css`、`sales/sales.css`、`reservations/reservations.css`）に置き、その機能から読み込みます。共用カレンダーは `ScheduleWeekPicker.css` で管理します。ダッシュボードの部品（集計カード・直近7日間の売上・今日の上映データの読み込み）は `pages/dashboard/` に置いています。
 
 売上管理はDBの支払い済み決済（`payments.status = 'paid'`）を集計します。初期表示の期間は日本時間の今月です。この期間に売上がない場合は、選択中の映画・上映回と集計基準に合わせて、実際に売上がある期間と「最新の売上月を表示」ボタンを表示します。過去のシードデータを確認するためにDBを初期化し直す必要はありません。
 
@@ -136,9 +144,9 @@ npm.cmd run dev
 
 管理画面からアップロードしたポスター画像は `second/uploads/posters/` に保存されます（Git 管理対象外）。保存先は環境変数 `POSTER_UPLOAD_DIR` で変更できます。管理者の認証はまだ実装していません。
 
-座席/予約管理の取消は履歴を残したまま座席を解放します。支払済み予約の返金は自動実行されません。管理者認証が未実装のため、個人情報を含む管理APIを外部公開しないでください。
+座席予約管理の取消は履歴を残したまま座席を解放します。支払済み予約の返金は自動実行されません。管理者認証が未実装のため、個人情報を含む管理APIを外部公開しないでください。
 
-上映管理の追加列・設定・重複防止トリガーはバックエンド起動時に自動移行します。既存DBへの導入時に `db/init.ps1` / `db/init.sh` を実行する必要はありません（初期化スクリプトは既存データを削除します）。準備時間は `schedule_settings.preparation_minutes` で管理し、初期値は15分です。設計・API・検証結果・既存データの扱いは [上映スケジュール管理 実装報告](docs/schedule-management.md) を参照してください。
+スケジュール管理の追加列・設定・重複防止トリガーはバックエンド起動時に自動移行します。既存DBへの導入時に `db/init.ps1` / `db/init.sh` を実行する必要はありません（初期化スクリプトは既存データを削除します）。準備時間は `schedule_settings.preparation_minutes` で管理し、初期値は15分です。設計・API・検証結果・既存データの扱いは [スケジュール管理 実装報告](docs/schedule-management.md) を参照してください。
 
 `npm.cmd run build` 後は、Gin からビルド済みの React アプリを配信できます。
 

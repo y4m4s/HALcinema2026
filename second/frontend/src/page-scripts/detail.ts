@@ -1,6 +1,7 @@
 /* eslint-disable */
 // @ts-nocheck
-import { MOVIES, SCREENS, DATES, TODAY_DATE, formatDateLabel, formatScreeningStartDate, getMovieStatus, isMoviePlayingOn } from './data'
+import { screeningsOn } from './movie-data'
+import { MOVIES, SCREENS, DATES, TODAY_DATE, formatDateLabel, formatScreeningStartDate, getMovieStatus, isMoviePlayingOn } from './catalog'
 import { badge } from './common'
 import { setupDatePager } from './date-pager'
 
@@ -167,22 +168,23 @@ function bindDateTabs(movie) {
     if (!btn || btn.classList.contains('no-play')) return;
     dateTabs.querySelectorAll('.sub-tab').forEach(t => t.classList.remove('active'));
     btn.classList.add('active');
-    refreshBookingLinks(movie, btn.dataset.date);
+    const grid = document.getElementById('detail-theaters-grid');
+    if (grid) grid.innerHTML = buildTheaterCols(movie, btn.dataset.date);
   });
 }
 
-function buildTheaterCols(movie) {
+function buildTheaterCols(movie, date = getDefaultBookingDate(movie)) {
   if (!movie.screenSchedules || !movie.screenSchedules.length) {
     return '<div style="color:var(--text3);font-size:13px;padding:20px">本日の上映スケジュールはありません</div>';
   }
 
-  return movie.screenSchedules.map(sc => {
+  return screeningsOn(movie, date).map(sc => {
     const screen = SCREENS.find(s => s.num === sc.screen);
     const slotsHtml = sc.slots.map(slot => {
       const isSoldout = slot.status === 'soldout';
       const statusClass = isSoldout ? 'soldout' : slot.status === 'few' ? 'few' : 'ok';
       const statusText = isSoldout ? '販売終了' : slot.status === 'few' ? '△残りわずか' : '◎余裕あり';
-      const date = getDefaultBookingDate(movie);
+
       const slotInner = `
           <div class="time-slot-time">${escapeHtml(slot.start)} 〜 ${escapeHtml(slot.end)}</div>
           <div class="time-slot-status ${statusClass}">${statusText}</div>`;
@@ -214,13 +216,6 @@ function buildTheaterCols(movie) {
 function getDefaultBookingDate(movie) {
   if (DATES.includes(TODAY_DATE) && isMoviePlayingOn(movie, TODAY_DATE)) return TODAY_DATE;
   return DATES.find(d => isMoviePlayingOn(movie, d)) || DATES[0];
-}
-
-function refreshBookingLinks(movie, date) {
-  document.querySelectorAll('[data-booking-link]').forEach(link => {
-    const slot = { start: link.dataset.start, end: link.dataset.end };
-    link.setAttribute('href', buildBookingHref(movie, link.dataset.screen, slot, date || getDefaultBookingDate(movie)));
-  });
 }
 
 function buildBookingHref(movie, screen, slot, date) {

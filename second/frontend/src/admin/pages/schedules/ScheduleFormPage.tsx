@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { AdminApiError, listMovies } from '../../api'
+import { AdminApiError } from '../../api/client'
+import { listMovies } from '../../api/movies'
+import { createSchedule, deleteSchedule, getSchedule, getScheduleOptions, listSchedules, updateSchedule } from '../../api/schedules'
 import { AdminLayout } from '../../components/AdminLayout'
 import { ScheduleDatePicker } from '../../components/ScheduleWeekPicker'
 import { ScheduleDeleteDialog } from '../../components/ScheduleDeleteDialog'
 import { Poster } from '../../components/Poster'
+import { ADMIN_SCREEN_NAMES } from '../../constants'
 import { navigate } from '../../navigation'
-import { deleteSchedule, getSchedule, getScheduleOptions, hasOverlap, jstParts, listSchedules, saveSchedule, scheduleEnd, todayJST, validateScheduleInput, type Schedule, type ScheduleErrors, type ScheduleInput, type ScheduleOptions } from '../../schedules'
+import { hasOverlap, jstParts, scheduleEnd, todayJST, validateScheduleInput, type Schedule, type ScheduleErrors, type ScheduleInput, type ScheduleOptions } from '../../schedules'
 import type { AdminMovie } from '../../types'
 import './schedules.css'
 
@@ -68,6 +71,7 @@ export function ScheduleFormPage({ scheduleId }: { scheduleId?: string }) {
   }, [input.screenId])
 
   const movie = movies.find((m) => m.id === input.movieId)
+  const [hour, minute = ''] = input.startTime.split(':')
   const structural = !original || input.movieId !== original.movieId || input.screenId !== original.screenId || input.date !== jstParts(original.startAt).date || input.startTime !== jstParts(original.startAt).time
   const endAt = !structural && original ? original.endAt : scheduleEnd(input.date, input.startTime, movie?.durationMin ?? 0)
   const startAt = `${input.date}T${input.startTime}:00+09:00`
@@ -94,7 +98,7 @@ export function ScheduleFormPage({ scheduleId }: { scheduleId?: string }) {
     if (Object.keys(fields).length) { focusError(fields); return }
     setSaving(true)
     try {
-      const item = await saveSchedule(input, scheduleId)
+      const item = scheduleId ? await updateSchedule(scheduleId, input) : await createSchedule(input)
       navigate(`/admin/schedules?date=${jstParts(item.startAt).date}`, { flash: `「${item.movieTitle}」の上映回を${scheduleId ? '更新' : '登録'}しました。` })
     } catch (err) {
       setError(err instanceof Error ? err.message : '保存に失敗しました')
@@ -115,7 +119,7 @@ export function ScheduleFormPage({ scheduleId }: { scheduleId?: string }) {
     }
   }
   const listPath = `/admin/schedules?date=${encodeURIComponent(input.date)}`
-  return <AdminLayout active="schedules" eyebrow={`ADMIN / SCHEDULES / ${scheduleId ? 'EDIT' : 'NEW'}`} title={scheduleId ? '上映回を編集' : '上映回を登録'} actions={<a className="admin-btn admin-btn--secondary" href={listPath}>一覧へ戻る</a>}>
+  return <AdminLayout active="schedules" eyebrow={`ADMIN / SCHEDULES / ${scheduleId ? 'EDIT' : 'NEW'}`} title={scheduleId ? ADMIN_SCREEN_NAMES.scheduleEdit : ADMIN_SCREEN_NAMES.scheduleNew} actions={<a className="admin-btn admin-btn--secondary" href={listPath}>一覧へ戻る</a>}>
     {loading ? <p className="admin-card admin-state" role="status">読み込み中…</p> : loadError ? <div className="admin-card admin-state" role="alert"><p>{loadError}</p><button className="admin-btn admin-btn--secondary" onClick={() => { setLoadError(''); setLoading(true); setReload((v) => v + 1) }}>再読み込み</button></div> : <>
       {ended && <p className="admin-alert admin-alert--error schedule-form-notice" role="alert">終了済みの上映回は編集できません。</p>}
       {cancelled && <p className="admin-alert schedule-form-notice" role="status">中止履歴を保持します。備考のみ変更できます。</p>}
@@ -140,7 +144,22 @@ export function ScheduleFormPage({ scheduleId }: { scheduleId?: string }) {
             </button>
           </Field>
           <div className="admin-form__row admin-form__row--2">
-            <Field name="startTime" label="開始時刻（必須）" error={errors.startTime}><input className="admin-input" type="time" {...fieldProps('startTime')} value={input.startTime} disabled={structureLocked} required onChange={(e) => setValue('startTime', e.target.value)} /></Field>
+            <Field name="startTime" label="開始時刻（必須）" error={errors.startTime}>
+              <div className="schedule-time">
+                <select className="admin-input" {...fieldProps('startTime')} aria-label="開始時刻（時）" value={hour} disabled={structureLocked} required
+                  onChange={(e) => setValue('startTime', e.target.value + ':' + (Number(minute) % 5 === 0 ? minute : ''))}>
+                  <option value="">時</option>
+                  {Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0')).map((h) => <option key={h}>{h}</option>)}
+                </select>
+                <span aria-hidden="true">:</span>
+                <select className="admin-input" {...fieldProps('startTime')} id="schedule-startMinute" name="startMinute" aria-label="開始時刻（分）" value={minute} disabled={structureLocked} required
+                  onChange={(e) => setValue('startTime', hour + ':' + e.target.value)}>
+                  <option value="">分</option>
+                  {Number(minute) % 5 !== 0 && <option disabled>{minute}</option>}
+                  {Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0')).map((m) => <option key={m}>{m}</option>)}
+                </select>
+              </div>
+            </Field>
             <div className="admin-field">
               <span className="admin-field__label" id="schedule-end-label">終了予定時刻（自動計算）</span>
               <output className="schedule-end-result" id="schedule-end" aria-labelledby="schedule-end-label" aria-live="polite">

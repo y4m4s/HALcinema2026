@@ -1,17 +1,18 @@
 import { useEffect, useId, useRef, useState, type PropsWithChildren, type ReactNode } from 'react'
 import '../admin.css'
 import { logoutAdmin, useAdminSession } from '../auth'
+import { ADMIN_SCREEN_NAMES } from '../constants'
 
 export type AdminNavKey = 'dashboard' | 'movies' | 'new' | 'schedules' | 'sales' | 'reservations'
 
 // sub: 直前の機能の下に字下げして表示する項目
 const NAV_ITEMS: { key: AdminNavKey; label: string; href: string; sub?: boolean }[] = [
   { key: 'dashboard', label: 'ダッシュボード', href: '/admin' },
-  { key: 'movies', label: '映画情報管理', href: '/admin/movies' },
+  { key: 'movies', label: ADMIN_SCREEN_NAMES.movies, href: '/admin/movies' },
   { key: 'new', label: '新規映画登録', href: '/admin/movies/new', sub: true },
-  { key: 'schedules', label: 'スケジュール管理', href: '/admin/schedules' },
+  { key: 'schedules', label: ADMIN_SCREEN_NAMES.schedules, href: '/admin/schedules' },
   { key: 'sales', label: '売上管理', href: '/admin/sales' },
-  { key: 'reservations', label: '座席/予約管理', href: '/admin/reservations' },
+  { key: 'reservations', label: ADMIN_SCREEN_NAMES.reservations, href: '/admin/reservations' },
 ]
 
 type AdminLayoutProps = PropsWithChildren<{

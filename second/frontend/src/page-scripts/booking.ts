@@ -14,7 +14,7 @@ import { escapeAttr, escapeHtml, formatCardNumber, formatYen } from '../componen
 import { SERVICE_DAY_PRICE, THREE_D_EXTRA_FEE, TICKET_TYPES } from '../data/pricing'
 import { rowLabel, seatLayoutForCapacity } from '../data/seatLayout'
 
-import { MOVIES, SCREENS, DATES, TODAY_DATE, formatDateLabel, getMovieStatus, isCurseServiceDay, isMoviePlayingOn } from './data'
+import { MOVIES, SCREENS, DATES, TODAY_DATE, formatDateLabel, getMovieStatus, isCurseServiceDay, isMoviePlayingOn } from './catalog'
 import {
   getAuthHeaders,
   getRequestErrorMessage,
@@ -120,8 +120,12 @@ export function runBooking() {
 
   const params = new URLSearchParams(location.search)
   const movie = resolveMovie(params)
-  const initialSlot = resolveInitialSlot(movie, params)
   const initialDate = params.get('date') || getDefaultDate(movie)
+  const initialSlot = resolveInitialSlot(movie, params, initialDate)
+  if (!movie || !initialSlot) {
+    location.replace('/schedule')
+    return
+  }
   const initialStep = getStepIndex(params.get('step'))
   const savedMemberSession = readMemberSession()
 
@@ -1452,14 +1456,14 @@ function createCustomerState(member = null) {
 
 function resolveMovie(params) {
   const requestedId = Number(params.get('movie') || params.get('id'))
-  return MOVIES.find(movie => movie.id === requestedId) || MOVIES.find(movie => getMovieStatus(movie) === 'now') || MOVIES[0]
+  return requestedId ? MOVIES.find(movie => movie.id === requestedId) : MOVIES.find(movie => movie.screenSchedules.length)
 }
 
-function resolveInitialSlot(movie, params) {
+function resolveInitialSlot(movie, params, date) {
   const requestedScreen = Number(params.get('screen'))
   const requestedStart = params.get('start')
   const requestedEnd = params.get('end')
-  const slots = getAvailableSlots(movie)
+  const slots = getAvailableSlots(movie).filter(item => item.slot.date === date)
 
   if (requestedScreen && requestedStart) {
     const matched = slots.find(item =>
@@ -1467,7 +1471,7 @@ function resolveInitialSlot(movie, params) {
       item.slot.start === requestedStart &&
       (!requestedEnd || item.slot.end === requestedEnd)
     )
-    if (matched) return matched
+    return matched || null
   }
 
   return slots[0] || null

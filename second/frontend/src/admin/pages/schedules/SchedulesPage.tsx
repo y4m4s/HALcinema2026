@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AdminLayout } from '../../components/AdminLayout'
 import { ScheduleBadge } from '../../components/ScheduleBadge'
 import { ScheduleNotesBadge } from '../../components/ScheduleNotesBadge'
 import { ScheduleTimeline } from '../../components/ScheduleTimeline'
 import { ScheduleWeekPicker } from '../../components/ScheduleWeekPicker'
 import { Poster } from '../../components/Poster'
+import { ADMIN_SCREEN_NAMES } from '../../constants'
 import { takeFlashMessage } from '../../navigation'
-import { getScheduleOptions, jstParts, listSchedules, todayJST, rangeLabel, weekFromDate, type Schedule, type ScheduleOptions } from '../../schedules'
+import { jstParts, todayJST, rangeLabel, weekFromDate, type Schedule, type ScheduleOptions } from '../../schedules'
+import { getScheduleOptions, listSchedules } from '../../api/schedules'
 import './schedules.css'
 
 export function SchedulesPage() {
@@ -25,6 +27,18 @@ export function SchedulesPage() {
   const [message, setMessage] = useState(() => takeFlashMessage())
   const [reload, setReload] = useState(0)
   const [now, setNow] = useState(() => Date.now())
+  const registerRef = useRef<HTMLAnchorElement>(null)
+  const [showRegister, setShowRegister] = useState(false)
+
+  useEffect(() => {
+    const link = registerRef.current
+    if (!link) return
+    const observer = new IntersectionObserver(([entry]) => {
+      setShowRegister(!entry.isIntersecting && entry.boundingClientRect.bottom <= 0)
+    })
+    observer.observe(link)
+    return () => observer.disconnect()
+  }, [])
 
   useEffect(() => {
     if (!message) return
@@ -49,8 +63,14 @@ export function SchedulesPage() {
     if (setter === setDate && value === date) return
     setter(value); setLoading(true); setError('')
   }
-  return <AdminLayout active="schedules" eyebrow="ADMIN / SCHEDULES" title="上映スケジュール管理" actions={
-    <a className="admin-btn admin-btn--primary" href={`/admin/schedules/new?date=${encodeURIComponent(date)}`}>＋ 上映回を登録</a>
+  const registerUrl = `/admin/schedules/new?date=${encodeURIComponent(date)}`
+  const heading = <div className="timeline-heading">
+    <h2>上映スケジュール</h2>
+    <span role="status">{date.replaceAll('-', '/')} · {loading ? '読み込み中…' : `全${items.length}件`}</span>
+    <a className="admin-btn admin-btn--primary schedule-register" href={registerUrl} aria-hidden={!showRegister}>＋ 上映回を登録</a>
+  </div>
+  return <AdminLayout active="schedules" eyebrow="ADMIN / SCHEDULES" title={ADMIN_SCREEN_NAMES.schedules} actions={
+    <a ref={registerRef} className="admin-btn admin-btn--primary" href={registerUrl}>＋ 上映回を登録</a>
   }>
     {message && <div className="schedule-toast" role="status">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.5"/><path d="m8 12 3 3 5-6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
@@ -91,9 +111,9 @@ export function SchedulesPage() {
         </button>)}
       </div>
     </div>
-    {view === 'timeline' && date && !loading && !error && options && <ScheduleTimeline date={date} items={items} screens={options.screens} />}
+    {view === 'timeline' && date && !loading && !error && options && <ScheduleTimeline heading={heading} date={date} items={items} screens={options.screens} />}
+    {view === 'table' && !error && <div className="timeline-sticky-header schedule-table-heading">{heading}</div>}
     <div className="admin-card admin-table-wrap" aria-busy={loading} hidden={view === 'timeline' && Boolean(date) && !loading && !error}>
-      {view === 'table' && !error && <div className="timeline-heading schedule-table-heading"><h2>上映スケジュール</h2><span role="status">{date.replaceAll('-', '/')} · {loading ? '読み込み中…' : `全${items.length}件`}</span></div>}
       {loading ? <p className="admin-state" role="status">読み込み中…</p> : !error && items.length === 0 ? <p className="admin-state">条件に一致する上映回はありません。</p> : !error && <table className="admin-table schedule-table">
         <caption className="admin-visually-hidden">{date || '全日'}の上映スケジュール</caption>
         <thead><tr><th scope="col">映画タイトル</th><th scope="col">上映日</th><th scope="col">開始</th><th scope="col">終了予定</th><th scope="col">スクリーン</th><th scope="col">公開状態</th></tr></thead>

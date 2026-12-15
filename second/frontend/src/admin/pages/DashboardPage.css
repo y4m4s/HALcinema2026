@@ -1,68 +1,211 @@
-.dashboard-overview {
+/* ---------- 上段：今日の集計カード ---------- */
+.dashboard-kpis {
   display: grid;
-  grid-template-columns: minmax(260px, 1.5fr) repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 20px;
-  min-width: 0;
-}
-.dashboard-overview > * { min-width: 0; }
-.dashboard-overview > .admin-recent, .dashboard-overview > .admin-state { grid-column: 1 / -1; }
-.dashboard-overview > .admin-stat { align-items: center; justify-content: center; text-align: center; }
-.dashboard-overview > .admin-stat .admin-stat__label { flex-wrap: wrap; justify-content: center; }
-@media (max-width: 1300px) {
-  .dashboard-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (max-width: 600px) {
-  .dashboard-overview { grid-template-columns: minmax(0, 1fr); gap: 16px; }
 }
 
-.admin-recent {
-  padding: 20px 24px 8px;
+.dashboard-kpi {
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 22px;
+  color: inherit;
+  text-decoration: none;
 }
 
-.admin-recent__header {
+.dashboard-kpi .admin-stat__value {
+  min-height: 0;
+}
+
+.dashboard-kpi .admin-stat__num--compact {
+  font-size: 34px;
+}
+
+.dashboard-kpi--link {
+  transition: border-color .16s ease;
+}
+
+.dashboard-kpi--link:is(:hover, :focus-visible) {
+  border-color: var(--accent2);
+}
+
+.dashboard-kpi__sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text2);
+}
+
+.dashboard-kpi__up { color: #7fd8a6; }
+.dashboard-kpi__down { color: var(--admin-danger); }
+
+/* 販売率の横棒は説明文と同じ行に置き、ほかのカードと数字の高さをそろえる */
+.dashboard-kpi__bar {
+  flex: 1 1 48px;
+  min-width: 48px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--bg4);
+}
+
+.dashboard-kpi__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent2);
+}
+
+/* ---------- 中段：今日の上映（左）と要対応・売上（右） ---------- */
+.dashboard-main {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+.dashboard-main > * { min-width: 0; }
+
+/* 売上のカードは今日の上映と高さをそろえ、グラフを残りの高さいっぱいに伸ばす */
+.dashboard-main > .dashboard-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 次の上映は毎日いちばん見る一覧なので、行の文字を一回り大きくする */
+.dashboard-main .today-operations__preview li { font-size: 13px; }
+.dashboard-main .today-operations__preview .today-operations__title { font-size: 14px; font-weight: 500; }
+
+.dashboard-panel {
+  padding: 20px 22px;
+}
+
+.dashboard-panel__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--border);
-  flex-wrap: wrap;
   gap: 12px;
+  margin-bottom: 14px;
 }
 
-.admin-recent__list {
-  list-style: none;
+.dashboard-panel__title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff;
 }
 
-.admin-recent__row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 12px 0;
+.dashboard-panel__note {
+  font-size: 12px;
+  color: var(--text2);
 }
 
-.admin-recent__row + .admin-recent__row {
-  border-top: 1px solid var(--border);
+/* 直近7日間の売上 */
+.dashboard-week__total {
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: var(--text2);
 }
 
-.admin-recent__text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.admin-recent__name {
-  overflow: hidden;
-  font-size: 14px;
+.dashboard-week__total strong {
+  margin-left: 6px;
+  font-family: var(--mono);
+  font-size: 18px;
   font-weight: 500;
   color: #fff;
-  text-overflow: ellipsis;
+}
+
+.dashboard-week {
+  display: grid;
+  flex: 1;
+  /* 1列目：金額の目盛り / 2列目：グラフ本体。2行目は日付 */
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(160px, 1fr) auto;
+  column-gap: 10px;
+  row-gap: 8px;
+  /* 一番上の目盛りの文字がはみ出さないよう、上に少し余白を取る */
+  padding-top: 8px;
+}
+
+.dashboard-week__y {
+  position: relative;
+  min-width: 64px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text2);
+}
+
+.dashboard-week__y span {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
   white-space: nowrap;
 }
 
-.admin-recent__name { transition: color .16s ease; }
-.admin-recent__name:is(:hover, :focus-visible) { color: var(--accent2); }
+.dashboard-week__plot {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: end;
+  border-bottom: 1px solid var(--border2);
+}
+
+.dashboard-week__grid {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-top: 1px dashed var(--border);
+  pointer-events: none;
+}
+
+.dashboard-week__col {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 100%;
+}
+
+.dashboard-week__bar {
+  width: 56%;
+  max-width: 24px;
+  border-radius: 3px 3px 0 0;
+  background: #3d6f99;
+}
+
+.dashboard-week__bar:hover { background: #5a8fbb; }
+.dashboard-week__col.is-today .dashboard-week__bar { background: var(--accent2); }
+
+.dashboard-week__x {
+  display: grid;
+  grid-column: 2;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  font-size: 11px;
+  color: var(--text2);
+  text-align: center;
+}
+
+.dashboard-week__x .is-today { color: #fff; font-weight: 500; }
+
+@media (max-width: 1300px) {
+  .dashboard-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 1100px) {
+  .dashboard-main { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 768px) {
+  .dashboard-kpis { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .dashboard-kpi .admin-stat__num--compact { font-size: 26px; }
+  .dashboard-panel { padding: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-kpi--link { transition: none; }
+}
 
 .admin--dashboard .admin-btn {
   gap: 8px;
@@ -81,34 +224,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .admin--dashboard .admin-btn, .admin-recent__name,
+  .admin--dashboard .admin-btn,
   .admin--dashboard .today-operations__title, .today-operations__toggle-icon { transition: none; }
 }
 
-.admin-recent__date,
-.admin-recent__time {
-  font-size: 12px;
-  color: var(--text2);
-}
-
-.admin-recent__time {
-  flex-shrink: 0;
-  width: 72px;
-  text-align: right;
-}
-@media (max-width: 768px) {
-
-  .admin-recent {
-    padding: 16px 16px 4px;
-  }
-
-  .admin-recent__row {
-    flex-wrap: wrap;
-    gap: 8px 12px;
-  }
-
-  .admin-recent__time {
-    width: auto;
-  }
-
-}

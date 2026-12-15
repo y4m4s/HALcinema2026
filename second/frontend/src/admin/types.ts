@@ -1,3 +1,4 @@
+export type Publication = 'draft' | 'published' | 'hidden'
 export type MovieStatus = 'now' | 'coming' | 'ended'
 
 export type AdminMovie = {
@@ -12,6 +13,7 @@ export type AdminMovie = {
   synopsis: string
   posterUrl: string
   screeningStartDate: string
+  publication: Publication
   status: MovieStatus
   updatedAt: string
 }
@@ -25,6 +27,7 @@ export type MovieInput = {
   director: string
   cast: string[]
   synopsis: string
+  publication: Publication
   status: MovieStatus
   poster: File | null
 }
