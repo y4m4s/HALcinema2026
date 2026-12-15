@@ -38,9 +38,9 @@ function Kpi({ label, en, value, unit, sub, href, loading }: KpiProps) {
   )
 }
 
-type Props = { date: string; week: SalesResource<SalesTrends>; month: SalesResource<SalesTrends> }
+type Props = { edit: () => void; date: string; week: SalesResource<SalesTrends>; month: SalesResource<SalesTrends> }
 
-export function DashboardKpis({ date, week, month }: Props) {
+export function DashboardKpis({ date, week, month, edit }: Props) {
   return (
     <div className="dashboard-kpis" aria-label="購入日別の売上と販売枚数">
       {([week, month]).map((resource, index) => {
@@ -49,6 +49,15 @@ export function DashboardKpis({ date, week, month }: Props) {
         const comparison = index ? '前月同期間比' : '先週同曜日比'
         return (['sales', 'tickets'] as const).map((metric) => {
           const sales = metric === 'sales'
+          if (index && !sales) {
+            const target = point?.target
+            const delta = (point?.sales ?? 0) - (target ?? 0)
+            return <Kpi key="target" label="今月の目標達成率" en="TARGET" loading={resource.kind === 'loading'}
+              value={target && point ? (point.sales / target * 100).toFixed(1) : point ? '未設定' : '—'}
+              unit={target ? '%' : undefined}
+              sub={target ? <span>{delta >= 0 ? '達成 +' : 'あと '}{formatYen(Math.abs(delta))}</span>
+                : point ? <button className="admin-link" onClick={edit}>目標を設定</button> : '目標を読み込めませんでした'} />
+          }
           const label = (index ? '今月の' : '本日の') + (sales ? '売上' : '販売枚数')
           const current = point?.[metric] ?? 0
           const previous = point?.previous[metric] ?? 0

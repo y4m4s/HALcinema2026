@@ -62,8 +62,13 @@ type salesStore struct {
 	db *sql.DB
 }
 
-func newSalesStore(db *sql.DB) *salesStore {
-	return &salesStore{db: db}
+func newSalesStore(db *sql.DB) (*salesStore, error) {
+	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS sales_targets (
+ period TEXT PRIMARY KEY, amount INTEGER NOT NULL CHECK(amount BETWEEN 1 AND 999999999999)
+ )`); err != nil {
+		return nil, err
+	}
+	return &salesStore{db: db}, nil
 }
 
 // ---------- 検索条件 ----------
@@ -388,6 +393,7 @@ func (s *salesStore) Summary(ctx context.Context, f salesFilter) (salesSummaryRe
 // ---------- 推移 ----------
 
 type salesTrendPoint struct {
+	Target       int64        `json:"target,omitempty"`
 	Previous     salesTotals  `json:"previous"`
 	LastYear     *salesTotals `json:"lastYear,omitempty"`
 	Period       string       `json:"period"`
@@ -444,6 +450,11 @@ func (s *salesStore) trendsAt(ctx context.Context, f salesFilter, interval strin
 		return salesTrendsResponse{}, err
 	}
 	points := trendPeriods(days, f, interval, now)
+	if interval == salesIntervalMonth && f.Basis == salesBasisPurchase && f.MovieID == "" && f.ScheduleID == 0 {
+		if err := s.loadTargets(ctx, points); err != nil {
+			return salesTrendsResponse{}, err
+		}
+	}
 	return salesTrendsResponse{salesMeta: newSalesMeta(f), Interval: interval, Points: points}, nil
 }
 

@@ -40,7 +40,11 @@ func openTestSalesEnv(t *testing.T) *salesTestEnv {
 	}
 	t.Cleanup(func() { members.Close() })
 
-	return &salesTestEnv{t: t, db: members.db, store: newSalesStore(members.db), seatOffset: map[int64]int{}}
+	store, err := newSalesStore(members.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &salesTestEnv{t: t, db: members.db, store: store, seatOffset: map[int64]int{}}
 }
 
 func TestSalesSeedPaymentsMatchReservations(t *testing.T) {

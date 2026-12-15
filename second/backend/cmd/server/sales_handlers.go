@@ -12,9 +12,10 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// 売上管理API（すべて読み取り専用の GET）。
+// 売上管理API。
 func registerSalesAdminRoutes(api *gin.RouterGroup, sales *salesStore) {
 	group := api.Group("/sales")
+	group.PATCH("/targets", sales.updateTargets)
 
 	group.GET("/summary", func(c *gin.Context) {
 		filter, err := parseSalesFilter(c.Request.URL.Query())

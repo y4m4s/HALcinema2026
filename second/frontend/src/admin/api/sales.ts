@@ -1,4 +1,4 @@
-import { idPath, request } from './client'
+import { idPath, request, json } from './client'
 import type {
   SalesBreakdown,
   SalesBreakdownBy,
@@ -64,4 +64,8 @@ export function getSalesExportUrl(query: SalesQuery, view: SalesTab | 'trends') 
   if (view === 'trends') params.set('interval', query.interval)
   if (view === 'transactions' && query.reservationNo) params.set('reservationNo', query.reservationNo)
   return `${BASE}/export.csv?${params}`
+}
+
+export function updateSalesTargets(changes: Record<string, number | null>) {
+  return request<void>(BASE + '/targets', json('PATCH', changes))
 }

@@ -44,6 +44,7 @@ export type SalesSummary = SalesMeta & {
 }
 
 export type SalesTrendPoint = {
+  target?: number
   previous: SalesTotals
   lastYear?: SalesTotals
   period: string
