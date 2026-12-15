@@ -105,6 +105,8 @@ func writeTicketError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, errTicketNotIssuable):
 		writeAPIError(c, http.StatusConflict, "この予約はチケットを発券できません。予約状態を確認してください。")
+	case errors.Is(err, errTicketVoided):
+		writeAPIError(c, http.StatusConflict, "このチケットは取り消されています。劇場窓口にお問い合わせください。")
 	case errors.Is(err, errTicketNotFound):
 		writeAPIError(c, http.StatusNotFound, "有効な発券がありません。")
 	default:

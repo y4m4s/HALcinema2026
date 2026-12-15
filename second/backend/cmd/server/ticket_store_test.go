@@ -73,11 +73,45 @@ func TestTicketIssueReissueAndVerify(t *testing.T) {
 	if _, err := store.AdminVoidTicket(ctx, lookup.ReservationID); !errors.Is(err, errTicketNotFound) {
 		t.Fatalf("void twice: %v", err)
 	}
+	if result, _ := store.VerifyTicket(ctx, reissued.Issue.QRPayload); result.Valid {
+		t.Fatal("voided QR must be invalid")
+	}
+	if _, err := store.GuestTicket(ctx, lookup); !errors.Is(err, errTicketVoided) {
+		t.Fatalf("customer must not revive a voided ticket: %v", err)
+	}
+	if _, err := store.AdminIssueTicket(ctx, lookup.ReservationID, 0, ""); !errors.As(err, &validation) {
+		t.Fatalf("reissue after void without reason must be rejected: %v", err)
+	}
+	afterVoid, err := store.AdminIssueTicket(ctx, lookup.ReservationID, 0, "取消後の再発券")
+	if err != nil || afterVoid.Issue == nil || afterVoid.Issue.IssueType != "reissue" {
+		t.Fatalf("reissue after void: %+v, %v", afterVoid.Issue, err)
+	}
 
 	if err := store.adminCancelReservation(ctx, lookup.ReservationID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := store.GuestTicket(ctx, lookup); !errors.Is(err, errTicketNotIssuable) {
 		t.Fatalf("cancelled reservation must not be issued: %v", err)
+	}
+}
+
+func TestTicketIssueRejectsCancelledReservationInsideTransaction(t *testing.T) {
+	store, db := newTestReservationStore(t)
+	ctx := context.Background()
+	lookup := createTicketTestReservation(t, store, "ticket-test-0000002")
+	id, err := store.reservationIDByNo(ctx, lookup.ReservationID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 事前確認の後に取り消された状況を再現するため、状態だけ直接変える。
+	if _, err := db.Exec(`UPDATE reservations SET status = 'cancelled' WHERE id = ?`, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.issueTicket(ctx, id, ticketChannelGuest, 0, "", false); !errors.Is(err, errTicketNotIssuable) {
+		t.Fatalf("issue for cancelled reservation = %v", err)
+	}
+	var count int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM ticket_issues WHERE reservation_id = ?`, id).Scan(&count); err != nil || count != 0 {
+		t.Fatalf("ticket rows = %d, %v", count, err)
 	}
 }

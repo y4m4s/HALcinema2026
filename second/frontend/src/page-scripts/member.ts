@@ -9,7 +9,7 @@ import {
   requestMemberJSON,
   writeMemberSession,
 } from './member-session'
-import { openTicketDialog } from '../ticket/ticketModal'
+import { closeTicketDialogs, openTicketDialog } from '../ticket/ticketModal'
 import { downloadTicketPdf } from '../ticket/ticketPdf'
 
 const INPUT_LIMITS = {
@@ -32,6 +32,8 @@ export function runMember() {
   const root = document.getElementById('member-root')
   if (!root) return
   let disposed = false
+  // ログアウト・再ログインで増やす。要求した時点の世代と会員でなければ、応答を表示しない。
+  let ticketGeneration = 0
 
   // 予約確認ページの案内リンクから ?tab=history で開かれたときは履歴タブから始める
   const requestedTab =
@@ -328,6 +330,7 @@ export function runMember() {
     state.login = createLoginState()
     state.register = createRegisterState()
     state.history = createHistoryState()
+    resetTicketState()
     render()
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
     await logoutPromise
@@ -348,14 +351,24 @@ export function runMember() {
     state.login = createLoginState()
     state.register = createRegisterState()
     state.history = createHistoryState()
+    resetTicketState()
     writeMemberSession(state.session)
     render()
   }
 
   // 会員本人の予約についてチケットを取得（未発券なら初回発券）し、QR表示かPDF出力を行う。
+  // 進行中のチケット要求を無効にし、開いているチケット画面も閉じる（前の会員のQRを残さない）。
+  function resetTicketState() {
+    ticketGeneration += 1
+    state.ticket = { loadingNo: '', errorNo: '', error: '' }
+    closeTicketDialogs()
+  }
+
   async function handleTicketAction(action, reservationNo) {
     const token = state.session?.token
     if (!token || !reservationNo || state.ticket.loadingNo) return
+    const generation = ticketGeneration
+    const isCurrent = () => !disposed && generation === ticketGeneration && state.session?.token === token
     state.ticket = { loadingNo: reservationNo, errorNo: '', error: '' }
     render()
     try {
@@ -363,14 +376,16 @@ export function runMember() {
         method: 'POST',
         headers: getAuthHeaders(token),
       })
-      if (disposed) return
-      if (action === 'pdf') await downloadTicketPdf(ticket)
-      else await openTicketDialog(ticket)
+      if (!isCurrent()) return
+      if (action === 'pdf') await downloadTicketPdf(ticket, isCurrent)
+      else await openTicketDialog(ticket, isCurrent)
+      if (!isCurrent()) return
       state.ticket = { loadingNo: '', errorNo: '', error: '' }
     } catch (error) {
+      if (!isCurrent()) return
       state.ticket = { loadingNo: '', errorNo: reservationNo, error: getRequestErrorMessage(error) }
     }
-    if (!disposed) render()
+    render()
   }
 
   async function loadReservationHistory() {
@@ -724,6 +739,8 @@ export function runMember() {
     root.removeEventListener('keydown', onKeyDown)
     document.removeEventListener('click', onDocumentClick)
     document.removeEventListener('focusin', onDocumentFocusIn)
+    ticketGeneration += 1
+    closeTicketDialogs()
   }
 }
 

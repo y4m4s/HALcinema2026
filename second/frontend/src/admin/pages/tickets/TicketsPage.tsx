@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { AdminLayout } from '../../components/AdminLayout'
 import { ADMIN_SCREEN_NAMES } from '../../constants'
 import { formatJstDateTime, formatJstShowtime } from '../../format'
@@ -46,22 +46,27 @@ export function TicketsPage() {
   const [reason, setReason] = useState('')
   const [qrImage, setQrImage] = useState({ payload: '', url: '' })
 
-  const loadList = useCallback(async (q: string, status: TicketStatusFilter) => {
-    setLoading(true)
-    setListError('')
-    try {
-      setItems(await listTickets({ q, ticketStatus: status }))
-    } catch (error) {
-      setListError(errorMessage(error))
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+  // 発券などの操作後に一覧・詳細を取り直すためのカウンタ。
+  const [listReload, setListReload] = useState(0)
+  const [detailReload, setDetailReload] = useState(0)
 
+  // 一覧の取得は常に「今の検索条件」で行い、古い条件の応答は捨てる。
   useEffect(() => {
-    const timer = window.setTimeout(() => void loadList(query.trim(), filter), 250)
-    return () => window.clearTimeout(timer)
-  }, [query, filter, loadList])
+    let cancelled = false
+    const timer = window.setTimeout(async () => {
+      setLoading(true)
+      setListError('')
+      try {
+        const result = await listTickets({ q: query.trim(), ticketStatus: filter })
+        if (!cancelled) setItems(result)
+      } catch (error) {
+        if (!cancelled) setListError(errorMessage(error))
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }, 250)
+    return () => { cancelled = true; window.clearTimeout(timer) }
+  }, [query, filter, listReload])
 
   useEffect(() => {
     if (!selectedNo) return
@@ -70,7 +75,7 @@ export function TicketsPage() {
       .then((data) => { if (!cancelled) setTicket(data) })
       .catch((error) => { if (!cancelled) { setTicket(null); setDetailError(errorMessage(error)) } })
     return () => { cancelled = true }
-  }, [selectedNo])
+  }, [selectedNo, detailReload])
 
   useEffect(() => {
     const payload = ticket?.issue?.qrPayload
@@ -80,10 +85,19 @@ export function TicketsPage() {
     return () => { cancelled = true }
   }, [ticket?.issue?.qrPayload])
 
+  // 取消後も含め、発券履歴があれば再発券（理由必須）として扱う。サーバーと同じ条件。
+  const hasHistory = Boolean(ticket?.history && ticket.history.length > 0)
+
   // 表示中の発券と一致するQR画像だけを使う（再発券・取消の直後に古いQRを出さない）。
   const qr = ticket?.issue?.qrPayload && qrImage.payload === ticket.issue.qrPayload ? qrImage.url : ''
 
   const select = (no: string) => {
+    if (busy) return
+    if (no === selectedNo) {
+      // 同じ予約の再選択では詳細を消さない。取得に失敗していた場合だけ取り直す。
+      if (detailError && !ticket) { setDetailError(''); setDetailReload((n) => n + 1) }
+      return
+    }
     setSelectedNo(no)
     setTicket(null)
     setDetailError('')
@@ -91,30 +105,41 @@ export function TicketsPage() {
     setReason('')
   }
 
+  // 処理中は一覧の選択を止めているので、応答は処理を始めた予約のものとして反映できる。
   const runAction = async (action: () => Promise<TicketData>, message: string, printAfter = false) => {
     setBusy(true)
     setDetailError('')
     setNotice('')
+    let updated: TicketData
     try {
-      const updated = await action()
-      setTicket(updated)
-      setReason('')
-      if (printAfter && updated.issue) await downloadTicketPdf(updated)
-      setNotice(message)
-      void loadList(query.trim(), filter)
+      updated = await action()
     } catch (error) {
       setDetailError(errorMessage(error))
-    } finally {
       setBusy(false)
+      return
     }
+    // 発券はこの時点でサーバーに確定している。PDFの失敗とは分けて伝える。
+    setTicket(updated)
+    setReason('')
+    setNotice(message)
+    setListReload((n) => n + 1)
+    if (printAfter && updated.issue) {
+      try {
+        await downloadTicketPdf(updated)
+        setNotice(`${message}PDFを出力しました。`)
+      } catch (error) {
+        setDetailError(`発券は完了しています。PDFの出力に失敗したので「PDFを再出力」を押してください。（${errorMessage(error)}）`)
+      }
+    }
+    setBusy(false)
   }
 
   const onIssue = (event: FormEvent) => {
     event.preventDefault()
     if (!ticket) return
-    const reissue = Boolean(ticket.issue)
+    const reissue = hasHistory
     if (reissue && !reason.trim()) { setDetailError('再発券の理由を入力してください。'); return }
-    void runAction(() => issueTicket(ticket.reservationNo, reason.trim()), reissue ? '再発券してPDFを出力しました。以前のQRコードは無効になりました。' : '発券してPDFを出力しました。', true)
+    void runAction(() => issueTicket(ticket.reservationNo, reason.trim()), reissue ? '再発券しました。以前のQRコードは無効になりました。' : '発券しました。', true)
   }
 
   const onPrint = async () => {
@@ -179,7 +204,7 @@ export function TicketsPage() {
                 {items.map((item) => (
                   <tr key={item.reservationNo} className={item.reservationNo === selectedNo ? 'is-selected' : ''}>
                     <td>
-                      <button type="button" className="ticket-admin__no" onClick={() => select(item.reservationNo)}>{item.reservationNo}</button>
+                      <button type="button" className="ticket-admin__no" disabled={busy} onClick={() => select(item.reservationNo)}>{item.reservationNo}</button>
                     </td>
                     <td>{item.customerName}</td>
                     <td>
@@ -223,14 +248,14 @@ export function TicketsPage() {
 
               {ticket.issuable ? (
                 <form className="ticket-admin__actions" onSubmit={onIssue}>
-                  {ticket.issue && (
+                  {hasHistory && (
                     <label className="admin-field">
                       <span className="admin-field__label">再発券の理由（必須）</span>
                       <input className="admin-input" value={reason} maxLength={100} placeholder="例：お客様がチケットを紛失したため" onChange={(event) => setReason(event.target.value)} />
                     </label>
                   )}
                   <div className="ticket-admin__buttons">
-                    <button type="submit" className="admin-btn admin-btn--primary" disabled={busy}>{ticket.issue ? '再発券してPDF出力' : '発券してPDF出力'}</button>
+                    <button type="submit" className="admin-btn admin-btn--primary" disabled={busy}>{hasHistory ? '再発券してPDF出力' : '発券してPDF出力'}</button>
                     {ticket.issue && <button type="button" className="admin-btn admin-btn--secondary" disabled={busy} onClick={() => void onPrint()}>PDFを再出力</button>}
                     {ticket.issue && <button type="button" className="admin-btn admin-btn--danger" disabled={busy} onClick={onVoid}>発券を取消</button>}
                   </div>
@@ -275,8 +300,9 @@ function TicketVerifyCard() {
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault()
-    if (!payload.trim()) return
+    if (!payload.trim() || busy) return
     setBusy(true)
+    setResult(null)
     setError('')
     try {
       setResult(await verifyTicket(payload.trim()))
@@ -293,7 +319,7 @@ function TicketVerifyCard() {
       <h2 id="ticket-verify-title" className="ticket-admin__heading">QRコード照合</h2>
       <p className="ticket-admin__hint">QRコードリーダーで読み取った値を入力すると、有効なチケットか確認できます。</p>
       <form className="ticket-admin__verify-form" onSubmit={onSubmit}>
-        <input className="admin-input admin-input--mono" value={payload} maxLength={120} placeholder="HALCINEMA-TICKET:T0000000001:..." onChange={(event) => setPayload(event.target.value)} />
+        <input className="admin-input admin-input--mono" value={payload} maxLength={120} placeholder="HALCINEMA-TICKET:T0000000001:..." readOnly={busy} onChange={(event) => { setPayload(event.target.value); setResult(null); setError('') }} />
         <button type="submit" className="admin-btn admin-btn--primary" disabled={busy || !payload.trim()}>照合する</button>
       </form>
       {error && <p className="admin-alert admin-alert--error">{error}</p>}

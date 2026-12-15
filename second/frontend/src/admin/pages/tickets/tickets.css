@@ -78,3 +78,4 @@
   .ticket-admin__summary { grid-template-columns: 1fr; }
   .ticket-admin__verify-form { flex-direction: column; }
 }
+.ticket-admin__no:disabled { cursor: not-allowed; opacity: 0.6; }

@@ -8,10 +8,16 @@ function escapeHtml(value: unknown) {
   return String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] as string)
 }
 
-export async function openTicketDialog(ticket: TicketData) {
+export function closeTicketDialogs() {
+  document.querySelectorAll<HTMLDialogElement>('dialog.ticket-dialog').forEach((dialog) => dialog.close())
+}
+
+// shouldOpen はQR画像の生成後に呼ぶ。その間にログアウトや画面切替があれば開かない。
+export async function openTicketDialog(ticket: TicketData, shouldOpen: () => boolean = () => true) {
   const payload = ticket.issue?.qrPayload
   if (!payload) throw new Error('有効な発券がありません。')
   const qr = await ticketQRDataURL(payload, 560)
+  if (!shouldOpen()) return null
   const used = ticket.status === 'used'
 
   const dialog = document.createElement('dialog')

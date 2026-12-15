@@ -26,6 +26,7 @@ const (
 var (
 	errTicketNotIssuable = errors.New("ticket not issuable")
 	errTicketNotFound    = errors.New("ticket not found")
+	errTicketVoided      = errors.New("ticket voided")
 )
 
 type ticketIssue struct {
@@ -105,6 +106,12 @@ func (s *reservationStore) migrateTicketIssues(ctx context.Context) error {
 	}
 	_, err = s.db.ExecContext(ctx, `CREATE UNIQUE INDEX IF NOT EXISTS idx_ticket_issues_active
 		ON ticket_issues(reservation_id) WHERE status = 'active'`)
+	if err != nil {
+		return err
+	}
+	// 一覧の発券回数・最終発券日時の集計用（全履歴が対象）。
+	_, err = s.db.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS idx_ticket_issues_reservation
+		ON ticket_issues(reservation_id, issued_at)`)
 	return err
 }
 
@@ -238,7 +245,7 @@ func (s *reservationStore) AdminTicket(ctx context.Context, no string) (ticketVi
 	return s.ticketView(ctx, id, true)
 }
 
-// AdminIssueTicket は窓口からの発券。有効な発券があれば理由必須の再発券として扱う。
+// AdminIssueTicket は窓口からの発券。発券履歴が1件でもあれば（取消後も含めて）理由必須の再発券として扱う。
 func (s *reservationStore) AdminIssueTicket(ctx context.Context, no string, adminID int64, reason string) (ticketView, error) {
 	reason = strings.TrimSpace(reason)
 	if exceedsRunes(reason, maxTicketReasonRunes) || hasControlChars(reason) {
@@ -248,18 +255,17 @@ func (s *reservationStore) AdminIssueTicket(ctx context.Context, no string, admi
 	if err != nil {
 		return ticketView{}, err
 	}
-	view, err := s.ticketView(ctx, id, false)
+	view, err := s.ticketView(ctx, id, true)
 	if err != nil {
 		return view, err
 	}
 	if !view.Issuable {
 		return view, errTicketNotIssuable
 	}
-	reissue := view.Issue != nil
-	if reissue && reason == "" {
+	if len(view.History) > 0 && reason == "" {
 		return ticketView{}, validationError("再発券の理由を入力してください。")
 	}
-	if _, err := s.issueTicket(ctx, id, ticketChannelAdmin, adminID, reason, reissue); err != nil {
+	if _, err := s.issueTicket(ctx, id, ticketChannelAdmin, adminID, reason, true); err != nil {
 		return ticketView{}, err
 	}
 	return s.ticketView(ctx, id, true)
@@ -289,8 +295,8 @@ func (s *reservationStore) VerifyTicket(ctx context.Context, payload string) (ti
 		return ticketVerifyResult{Valid: false, Message: "HALシネマのチケットQRコードではありません。"}, nil
 	}
 	var reservationID int64
-	var token, status string
-	err := s.db.QueryRowContext(ctx, `SELECT reservation_id, qr_token, status FROM ticket_issues WHERE issue_no = ?`, parts[1]).Scan(&reservationID, &token, &status)
+	var token string
+	err := s.db.QueryRowContext(ctx, `SELECT reservation_id, qr_token FROM ticket_issues WHERE issue_no = ?`, parts[1]).Scan(&reservationID, &token)
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && subtle.ConstantTimeCompare([]byte(token), []byte(parts[2])) != 1) {
 		return ticketVerifyResult{Valid: false, Message: "発券記録が見つかりません。"}, nil
 	}
@@ -301,8 +307,10 @@ func (s *reservationStore) VerifyTicket(ctx context.Context, payload string) (ti
 	if err != nil {
 		return ticketVerifyResult{}, err
 	}
+	// 有効判定は、返す発券情報（view.Issue）が照合したQRそのものかどうかで行う。
+	// 別々に読んだ状態を組み合わせると、照合中の再発券で旧QRを有効と返すおそれがある。
 	switch {
-	case status != "active":
+	case view.Issue == nil || view.Issue.IssueNo != parts[1]:
 		return ticketVerifyResult{Valid: false, Message: "再発券または取消により無効になったチケットです。", Ticket: &view}, nil
 	case view.Status == "used":
 		return ticketVerifyResult{Valid: false, Message: "入場済みのチケットです。", Ticket: &view}, nil
@@ -327,7 +335,9 @@ func (s *reservationStore) reservationIDByNo(ctx context.Context, no string) (in
 	return id, err
 }
 
-func (s *reservationStore) issueTicket(ctx context.Context, reservationID int64, channel string, adminID int64, reason string, reissue bool) (string, error) {
+// issueTicket は発券を1件記録する。replace=true なら有効な発券を無効にしてから発券する（窓口の再発券）。
+// 種別（発券/再発券）・理由の必須判定・予約状態の確認は、書込と同じトランザクション内で行う。
+func (s *reservationStore) issueTicket(ctx context.Context, reservationID int64, channel string, adminID int64, reason string, replace bool) (string, error) {
 	token, err := randomToken(24)
 	if err != nil {
 		return "", err
@@ -338,32 +348,48 @@ func (s *reservationStore) issueTicket(ctx context.Context, reservationID int64,
 		return "", err
 	}
 	defer tx.Rollback()
+	var count, active int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(status = 'active'), 0) FROM ticket_issues WHERE reservation_id = ?`, reservationID).Scan(&count, &active); err != nil {
+		return "", err
+	}
+	if active > 0 && !replace {
+		// 同時に発券された場合は、先に確定した発券を使う。
+		return "", nil
+	}
 	issueType := "issue"
-	if reissue {
+	if count > 0 {
 		issueType = "reissue"
+		if channel != ticketChannelAdmin {
+			// 窓口で取り消された発券を、お客様の操作で復活させない。
+			return "", errTicketVoided
+		}
+		if reason == "" {
+			return "", validationError("再発券の理由を入力してください。")
+		}
+	}
+	if replace {
 		if _, err := tx.ExecContext(ctx, `UPDATE ticket_issues SET status = 'voided', voided_at = ? WHERE reservation_id = ? AND status = 'active'`, now, reservationID); err != nil {
 			return "", err
-		}
-	} else {
-		var count int
-		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM ticket_issues WHERE reservation_id = ?`, reservationID).Scan(&count); err != nil {
-			return "", err
-		}
-		if count > 0 {
-			issueType = "reissue"
 		}
 	}
 	var admin any
 	if adminID > 0 {
 		admin = adminID
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO ticket_issues(reservation_id, issue_type, channel, admin_id, reason, qr_token, status, issued_at)
-		VALUES (?, ?, ?, ?, ?, ?, 'active', ?)`, reservationID, issueType, channel, admin, reason, token, now); err != nil {
+	// 予約が確定状態のときだけ書き込む。確認後に予約が取り消された場合は発券しない。
+	result, err := tx.ExecContext(ctx, `INSERT INTO ticket_issues(reservation_id, issue_type, channel, admin_id, reason, qr_token, status, issued_at)
+		SELECT id, ?, ?, ?, ?, ?, 'active', ? FROM reservations WHERE id = ? AND status = 'confirmed'`,
+		issueType, channel, admin, reason, token, now, reservationID)
+	if err != nil {
 		if isUniqueConstraintError(err) {
-			// 同時に発券された場合は、先に確定した発券を使う。
 			return "", nil
 		}
 		return "", err
+	}
+	if n, err := result.RowsAffected(); err != nil {
+		return "", err
+	} else if n == 0 {
+		return "", errTicketNotIssuable
 	}
 	return token, tx.Commit()
 }

@@ -83,11 +83,31 @@ function loadImage(src: string) {
 function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, size: number, weight = 700, family = FONT_SANS) {
   let current = size
   ctx.font = `${weight} ${current}px ${family}`
-  while (current > 20 && ctx.measureText(text).width > maxWidth) {
-    current -= 2
+  while (current > 12 && ctx.measureText(text).width > maxWidth) {
+    current -= 1
     ctx.font = `${weight} ${current}px ${family}`
   }
   return current
+}
+
+// 1行で読める大きさ（22px）まで縮めても入らない文字列は、2行に分けて描く。
+function drawFittedText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, size: number, weight: number, family: string) {
+  ctx.font = `${weight} ${size}px ${family}`
+  if (fitText(ctx, text, maxWidth, size, weight, family) >= 22 || ctx.measureText(text).width <= maxWidth) {
+    ctx.fillText(text, x, y)
+    return
+  }
+  const chars = Array.from(text)
+  const half = Math.ceil(chars.length / 2)
+  const lines = [chars.slice(0, half).join(''), chars.slice(half).join('')]
+  let current = 22
+  ctx.font = `${weight} ${current}px ${family}`
+  while (current > 12 && lines.some((line) => ctx.measureText(line).width > maxWidth)) {
+    current -= 1
+    ctx.font = `${weight} ${current}px ${family}`
+  }
+  ctx.fillText(lines[0], x, y - current * 0.6)
+  ctx.fillText(lines[1], x, y + current * 0.6)
 }
 
 function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number) {
@@ -178,8 +198,8 @@ export async function renderTicketCanvas(ticket: TicketData, seatIndex: number) 
     const y = 600 + Math.floor(index / 2) * 70
     label(ctx, name, x, y)
     ctx.fillStyle = NAVY
-    ctx.font = `600 30px ${index < 2 ? FONT_MONO : FONT_SANS}`
-    ctx.fillText(value, x + 140, y)
+    // 氏名は全角40文字まで入るので、欄の幅（次の列・ミシン目の手前まで）に収める。
+    drawFittedText(ctx, value, x + 140, y, 440, 30, 600, index < 2 ? FONT_MONO : FONT_SANS)
   })
   ctx.fillStyle = MUTED
   ctx.font = `400 20px ${FONT_SANS}`
@@ -238,7 +258,10 @@ export function ticketPdfFileName(ticket: TicketData) {
   return `HALCINEMA_ticket_${ticket.reservationNo}_${ticket.issue?.issueNo ?? ''}.pdf`
 }
 
-export async function downloadTicketPdf(ticket: TicketData) {
+// shouldSave は保存直前に呼ぶ。PDF作成中にログアウトや画面切替があったときは false を返して保存を止める。
+export async function downloadTicketPdf(ticket: TicketData, shouldSave: () => boolean = () => true) {
   const pdf = await createTicketPdf(ticket)
+  if (!shouldSave()) return false
   pdf.save(ticketPdfFileName(ticket))
+  return true
 }

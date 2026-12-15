@@ -2,7 +2,7 @@
 // @ts-nocheck
 import { escapeHtml, formatYen } from '../components/booking/utils'
 import { requestJSON } from './member-session'
-import { openTicketDialog } from '../ticket/ticketModal'
+import { closeTicketDialogs, openTicketDialog } from '../ticket/ticketModal'
 import { downloadTicketPdf } from '../ticket/ticketPdf'
 
 export function runReservation() {
@@ -13,6 +13,8 @@ export function runReservation() {
   // 画面離脱後に結果を描画しないよう、取得中のリクエストを打ち切る。
   let disposed = false
   const lookupAbort = new AbortController()
+  // 照会結果ごとの世代。戻る操作や新しい照会で増やし、前の結果のチケット応答を捨てる。
+  let resultGeneration = 0
 
   form.addEventListener('input', function (event) {
     const target = event.target instanceof HTMLInputElement ? event.target : null
@@ -45,6 +47,8 @@ export function runReservation() {
     }
 
     setLoading(true)
+    resultGeneration += 1
+    closeTicketDialogs()
     resultRoot.innerHTML = ''
 
 
@@ -58,6 +62,8 @@ export function runReservation() {
       renderReservation(result)
       bindTicketActions({ reservationId, email, tel })
       resultRoot.querySelector('[data-reservation-back]')?.addEventListener('click', () => {
+        resultGeneration += 1
+        closeTicketDialogs()
         resultRoot.innerHTML = ''
         shell?.classList.remove('has-result')
       })
@@ -139,6 +145,8 @@ export function runReservation() {
   function bindTicketActions(identity) {
     const buttons = Array.from(resultRoot.querySelectorAll('[data-ticket-action]'))
     const error = resultRoot.querySelector('[data-ticket-error]')
+    const generation = resultGeneration
+    const isCurrent = () => !disposed && generation === resultGeneration
     buttons.forEach((button) => button.addEventListener('click', async () => {
       buttons.forEach((b) => { b.disabled = true })
       if (error) error.hidden = true
@@ -148,11 +156,11 @@ export function runReservation() {
           body: JSON.stringify(identity),
           signal: lookupAbort.signal,
         })
-        if (disposed) return
-        if (button.dataset.ticketAction === 'pdf') await downloadTicketPdf(ticket)
-        else await openTicketDialog(ticket)
+        if (!isCurrent()) return
+        if (button.dataset.ticketAction === 'pdf') await downloadTicketPdf(ticket, isCurrent)
+        else await openTicketDialog(ticket, isCurrent)
       } catch (cause) {
-        if (disposed) return
+        if (!isCurrent()) return
         if (error) {
           error.textContent = cause instanceof Error ? cause.message : 'チケットを発券できませんでした。'
           error.hidden = false
@@ -182,6 +190,7 @@ export function runReservation() {
   return function cleanupReservation() {
     disposed = true
     lookupAbort.abort()
+    closeTicketDialogs()
   }
 }
 

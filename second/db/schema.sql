@@ -386,6 +386,7 @@ CREATE TABLE ticket_issues (
     voided_at      TEXT
 );
 CREATE UNIQUE INDEX idx_ticket_issues_active ON ticket_issues(reservation_id) WHERE status = 'active';
+CREATE INDEX idx_ticket_issues_reservation ON ticket_issues(reservation_id, issued_at);
 
 -- ============================================================
 -- reservation_idempotency_keys: 予約作成APIの冪等性管理
