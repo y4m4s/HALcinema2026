@@ -71,6 +71,7 @@ export function ScheduleFormPage({ scheduleId }: { scheduleId?: string }) {
   }, [input.screenId])
 
   const movie = movies.find((m) => m.id === input.movieId)
+  const [hour, minute = ''] = input.startTime.split(':')
   const structural = !original || input.movieId !== original.movieId || input.screenId !== original.screenId || input.date !== jstParts(original.startAt).date || input.startTime !== jstParts(original.startAt).time
   const endAt = !structural && original ? original.endAt : scheduleEnd(input.date, input.startTime, movie?.durationMin ?? 0)
   const startAt = `${input.date}T${input.startTime}:00+09:00`
@@ -143,7 +144,22 @@ export function ScheduleFormPage({ scheduleId }: { scheduleId?: string }) {
             </button>
           </Field>
           <div className="admin-form__row admin-form__row--2">
-            <Field name="startTime" label="開始時刻（必須）" error={errors.startTime}><input className="admin-input" type="time" {...fieldProps('startTime')} value={input.startTime} disabled={structureLocked} required onChange={(e) => setValue('startTime', e.target.value)} /></Field>
+            <Field name="startTime" label="開始時刻（必須）" error={errors.startTime}>
+              <div className="schedule-time">
+                <select className="admin-input" {...fieldProps('startTime')} aria-label="開始時刻（時）" value={hour} disabled={structureLocked} required
+                  onChange={(e) => setValue('startTime', e.target.value + ':' + (Number(minute) % 5 === 0 ? minute : ''))}>
+                  <option value="">時</option>
+                  {Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0')).map((h) => <option key={h}>{h}</option>)}
+                </select>
+                <span aria-hidden="true">:</span>
+                <select className="admin-input" {...fieldProps('startTime')} id="schedule-startMinute" name="startMinute" aria-label="開始時刻（分）" value={minute} disabled={structureLocked} required
+                  onChange={(e) => setValue('startTime', hour + ':' + e.target.value)}>
+                  <option value="">分</option>
+                  {Number(minute) % 5 !== 0 && <option disabled>{minute}</option>}
+                  {Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0')).map((m) => <option key={m}>{m}</option>)}
+                </select>
+              </div>
+            </Field>
             <div className="admin-field">
               <span className="admin-field__label" id="schedule-end-label">終了予定時刻（自動計算）</span>
               <output className="schedule-end-result" id="schedule-end" aria-labelledby="schedule-end-label" aria-live="polite">
