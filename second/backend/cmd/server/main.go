@@ -57,7 +57,10 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	salesStore := newSalesStore(memberStore.db)
+	salesStore, err := newSalesStore(memberStore.db)
+	if err != nil {
+		panic(err)
+	}
 	posters := posterStorage{dir: getEnv("POSTER_UPLOAD_DIR", filepath.Join(filepath.Dir(memberDBPath), "uploads", "posters"))}
 	schedules := &scheduleStore{db: memberStore.db} // migrated by newReservationStore
 

@@ -68,6 +68,7 @@ export function SalesPage() {
       </div>
 
       <SalesTrendChart
+        allPurchases={basis === 'purchase' && !movieId && !scheduleId}
         from={query.from}
         to={query.to}
         state={trends.state}

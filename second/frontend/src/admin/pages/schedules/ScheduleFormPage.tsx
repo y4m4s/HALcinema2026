@@ -123,7 +123,7 @@ export function ScheduleFormPage({ scheduleId }: { scheduleId?: string }) {
     {loading ? <p className="admin-card admin-state" role="status">読み込み中…</p> : loadError ? <div className="admin-card admin-state" role="alert"><p>{loadError}</p><button className="admin-btn admin-btn--secondary" onClick={() => { setLoadError(''); setLoading(true); setReload((v) => v + 1) }}>再読み込み</button></div> : <>
       {ended && <p className="admin-alert admin-alert--error schedule-form-notice" role="alert">終了済みの上映回は編集できません。</p>}
       {cancelled && <p className="admin-alert schedule-form-notice" role="status">中止履歴を保持します。備考のみ変更できます。</p>}
-      {Boolean(original?.reservationCount) && <p className="admin-alert schedule-form-notice" role="status">予約履歴があるため作品・日時・スクリーンは変更できません。中止にする場合は予約者への連絡・返金を別途行ってください。</p>}
+      {!ended && !cancelled && Boolean(original?.reservationCount) && <p className="admin-alert schedule-form-notice" role="status">{original?.hasActiveReservations ? '予約または仮押さえがあるため、備考のみ編集できます。下書きへの変更・上映中止・削除はできません。' : '予約履歴があるため、作品・日時・スクリーンの変更と削除はできません。'}</p>}
       {movies.length === 0 && <p className="admin-alert schedule-form-notice">作品がありません。<a className="admin-link" href="/admin/movies/new">映画情報を登録</a>してください。</p>}
       {error && <p className="admin-alert admin-alert--error schedule-form-notice" role="alert">{error}</p>}
       <form className="admin-form schedule-form schedule-form--compact" ref={formRef} onSubmit={(e) => void submit(e)} noValidate aria-busy={saving}>
@@ -169,7 +169,7 @@ export function ScheduleFormPage({ scheduleId }: { scheduleId?: string }) {
           </div>
           <div className="admin-form__row admin-form__row--2">
             <Field name="screenId" label="スクリーン（必須）" error={errors.screenId}><select className="admin-input" {...fieldProps('screenId')} value={input.screenId} disabled={structureLocked} required onChange={(e) => setValue('screenId', e.target.value)}><option value="">スクリーンを選択</option>{options?.screens.map((screen) => <option key={screen.id} value={screen.id}>{screen.name}（{screen.type}・{screen.capacity}席）</option>)}</select></Field>
-            <Field name="status" label="公開状態（必須）" error={errors.status}><select className="admin-input" {...fieldProps('status')} value={input.status} disabled={cancelled} required onChange={(e) => setValue('status', e.target.value as ScheduleInput['status'])}><option value="draft">下書き</option><option value="published">公開</option>{scheduleId && <option value="cancelled">中止</option>}</select></Field>
+            <Field name="status" label="公開状態（必須）" error={errors.status}><select className="admin-input" {...fieldProps('status')} value={input.status} disabled={cancelled || original?.hasActiveReservations} required onChange={(e) => setValue('status', e.target.value as ScheduleInput['status'])}><option value="draft">下書き</option><option value="published">公開</option>{scheduleId && <option value="cancelled">中止</option>}</select></Field>
           </div>
           {overlapping && <p className="admin-alert admin-alert--error" role="alert">同じスクリーンの上映と重複しています。前後{options?.preparationMinutes}分の準備時間を確保してください。</p>}
           <Field name="notes" label="備考" error={errors.notes}><textarea className="admin-input admin-textarea" {...fieldProps('notes')} value={input.notes} onChange={(e) => setValue('notes', e.target.value)} /></Field>

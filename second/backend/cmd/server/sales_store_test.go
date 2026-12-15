@@ -40,7 +40,11 @@ func openTestSalesEnv(t *testing.T) *salesTestEnv {
 	}
 	t.Cleanup(func() { members.Close() })
 
-	return &salesTestEnv{t: t, db: members.db, store: newSalesStore(members.db), seatOffset: map[int64]int{}}
+	store, err := newSalesStore(members.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &salesTestEnv{t: t, db: members.db, store: store, seatOffset: map[int64]int{}}
 }
 
 func TestSalesSeedPaymentsMatchReservations(t *testing.T) {
@@ -413,12 +417,17 @@ func TestSalesUsesJapanDateBoundaries(t *testing.T) {
 		t.Fatalf("trend points = %+v", trends.Points)
 	}
 
-	months, err := env.store.Trends(ctx, mustSalesFilter(t, "from=2026-11-01&to=2026-12-31"), salesIntervalMonth)
+	filter := mustSalesFilter(t, "from=2026-11-01&to=2026-12-31")
+	midMonth, err := env.store.trendsAt(ctx, filter, salesIntervalMonth, filter.To.AddDate(0, 0, -16))
+	if err != nil || len(midMonth.Points) != 2 || midMonth.Points[1].Previous.Sales != 0 {
+		t.Fatalf("mid-month comparison: %+v %v", midMonth.Points, err)
+	}
+	months, err := env.store.trendsAt(ctx, filter, salesIntervalMonth, filter.To.AddDate(0, 0, 1))
 	if err != nil {
 		t.Fatalf("Trends(month) error = %v", err)
 	}
 	if len(months.Points) != 2 || months.Points[0].Period != "2026-11" || months.Points[0].Sales != 1800 ||
-		months.Points[1].Period != "2026-12" || months.Points[1].Sales != 1000 {
+		months.Points[1].Period != "2026-12" || months.Points[1].Sales != 1000 || months.Points[1].Previous.Sales != 1800 {
 		t.Fatalf("month points = %+v", months.Points)
 	}
 }

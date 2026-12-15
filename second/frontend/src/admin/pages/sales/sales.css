@@ -405,6 +405,7 @@
 }
 
 .admin-sales-chart {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 12px;
@@ -429,15 +430,19 @@
 }
 
 .admin-sales-chart__bars {
+  position: relative;
   display: flex;
   align-items: flex-end;
-  gap: 2px;
   height: 200px;
   border-bottom: 1px solid var(--border2);
   background: repeating-linear-gradient(to top, transparent 0 99px, var(--border) 99px 100px);
 }
 
 .admin-sales-chart__col {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: crosshair;
   display: flex;
   flex: 1 1 0;
   align-items: flex-end;
@@ -448,7 +453,7 @@
 
 /* 棒は列いっぱいまで広げるが、本数が少ないとき壁のようにならないよう上限幅を設ける */
 .admin-sales-chart__bar {
-  width: 100%;
+  width: max(1px, calc(100% - 2px));
   max-width: 48px;
   border-radius: 3px 3px 0 0;
   background: var(--accent2);
@@ -473,9 +478,6 @@
 
 /* 月別・短い日別は各ラベルを棒の真下に置く（棒の列と同じ間隔で等分する）。
    狭い画面では棒と軸に同じ最小幅を付け、一体で横スクロールする */
-.admin-sales-chart__axis--each {
-  gap: 2px;
-}
 
 .admin-sales-chart__axis--each span {
   flex: 1 1 0;
@@ -900,3 +902,59 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+
+.sales-comparison {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  padding: 14px 24px 0;
+  color: var(--text2);
+  font-size: 12px;
+}
+.sales-comparison__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+.sales-comparison__toggle input { accent-color: var(--accent2); }
+.sales-comparison__sample { width: 24px; border-top: 2px dashed #ffb45f; }
+.sales-trend-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  color: #ffb45f;
+  overflow: visible;
+  filter: drop-shadow(0 1px 1px #101724aa);
+}
+.admin-sales-chart__col:focus-visible { outline: 2px solid var(--accent2); outline-offset: -2px; }
+.sales-trend-tip {
+  position: absolute;
+  box-sizing: border-box;
+  z-index: 2;
+  top: 12px;
+  width: min(232px, calc(100% - 8px));
+  padding: 12px 14px;
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  background: #17212f;
+  box-shadow: 0 6px 20px #0005;
+  pointer-events: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.sales-trend-tip div {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  color: var(--text2);
+}
+.sales-trend-tip div:nth-child(4) { border-top: 1px solid var(--border2); padding-top: 6px; }
+.sales-trend-tip b { color: #fff; }
+.admin-sales-chart__col:hover { background: #859cb515; }
+.admin-sales-chart__bar { min-width: 0; }
+.admin-table td[data-change="1"] { color: #7fd8a6; }
+.admin-table td[data-change="-1"] { color: var(--admin-danger); }

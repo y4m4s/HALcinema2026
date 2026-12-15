@@ -239,7 +239,36 @@ func TestScheduleRestrictionsAndPublicAccess(t *testing.T) {
 	if err := s.Delete(ctx, item.ID); !errors.Is(err, errScheduleReserved) {
 		t.Fatalf("reserved delete: %v", err)
 	}
-	in.ScreenID, in.Status, in.Notes = "SCR001", "cancelled", "中止連絡済み"
+	movies, err := newMovieStore(s.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"publication", "status"} {
+		change := validMovieInput()
+		change.Status, change.Publication = "now", "hidden"
+		if field == "status" {
+			change.Status, change.Publication = "ended", "published"
+		}
+		_, _, err := movies.Update(ctx, item.MovieID, change, "")
+		var invalid movieValidationError
+		if !errors.As(err, &invalid) || invalid.Fields[field] == "" {
+			t.Fatalf("reserved movie %s: %v", field, err)
+		}
+	}
+	in.ScreenID, in.Notes = "SCR001", "確認済み"
+	if saved, err := s.Save(ctx, item.ID, in); err != nil || !saved.HasActiveReservations || saved.Notes != in.Notes {
+		t.Fatalf("reserved notes: %+v %v", saved, err)
+	}
+	for _, status := range []string{"draft", "cancelled"} {
+		in.Status = status
+		if _, err := s.Save(ctx, item.ID, in); !errors.Is(err, errScheduleStatusReserved) {
+			t.Fatalf("reserved status %s: %v", status, err)
+		}
+	}
+	if _, err := s.db.Exec(`UPDATE reservations SET status='cancelled' WHERE schedule_id=?`, item.ID); err != nil {
+		t.Fatal(err)
+	}
+	in.Status = "cancelled"
 	if _, err := s.Save(ctx, item.ID, in); err != nil {
 		t.Fatalf("cancel: %v", err)
 	}

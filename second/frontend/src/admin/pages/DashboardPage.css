@@ -18,7 +18,7 @@
 }
 
 .dashboard-kpi .admin-stat__num--compact {
-  font-size: 34px;
+  font-size: clamp(22px, 2.1vw, 34px);
 }
 
 .dashboard-kpi--link {
@@ -42,24 +42,6 @@
 .dashboard-kpi__up { color: #7fd8a6; }
 .dashboard-kpi__down { color: var(--admin-danger); }
 
-/* 販売率の横棒は説明文と同じ行に置き、ほかのカードと数字の高さをそろえる */
-.dashboard-kpi__bar {
-  flex: 1 1 48px;
-  min-width: 48px;
-  height: 6px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: var(--bg4);
-}
-
-.dashboard-kpi__bar > span {
-  display: block;
-  height: 100%;
-  border-radius: 3px;
-  background: var(--accent2);
-}
-
-/* ---------- 中段：今日の上映（左）と要対応・売上（右） ---------- */
 .dashboard-main {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
@@ -104,6 +86,7 @@
 
 /* 直近7日間の売上 */
 .dashboard-week__total {
+  margin-top: 10px;
   margin-bottom: 12px;
   font-size: 12px;
   color: var(--text2);
@@ -228,3 +211,27 @@
   .admin--dashboard .today-operations__title, .today-operations__toggle-icon { transition: none; }
 }
 
+
+.target-row {
+  display: grid;
+  grid-template-columns: 3em minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  margin-block: 5px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.target-row .admin-input { min-width: 0; padding: 6px 8px; text-align: right; }
+.target-row span:last-child { text-align: right; overflow-wrap: anywhere; color: var(--text2); }
+.target-tools, .target-pace {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  font-size: 13px;
+}
+.target-tools { margin-block: 16px; }
+.target-pace { padding: 16px 22px; margin-block: 16px; }
+.target-pace progress { flex: 1 1 120px; accent-color: #eda85c; height: 10px; }
+.target-pace span { color: var(--text2); }
