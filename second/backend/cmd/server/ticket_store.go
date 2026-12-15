@@ -1,0 +1,440 @@
+package main
+
+import (
+	"context"
+	"crypto/subtle"
+	"database/sql"
+	"errors"
+	"strings"
+	"time"
+)
+
+// チケット発券（四次開発）。
+// 発券は ticket_issues に1件ずつ記録し、有効な発券は予約ごとに常に1件だけにする。
+// 再発券すると以前の発券は voided になり、古いQRコードは照合で無効と判定される。
+// PDF はブラウザ側（仮想プリンタ）で作るので、サーバーは券面に載せる情報とQRの値だけ返す。
+
+const (
+	ticketChannelMember = "member"
+	ticketChannelGuest  = "guest"
+	ticketChannelAdmin  = "admin"
+
+	ticketQRPrefix       = "HALCINEMA-TICKET"
+	maxTicketReasonRunes = 100
+)
+
+var (
+	errTicketNotIssuable = errors.New("ticket not issuable")
+	errTicketNotFound    = errors.New("ticket not found")
+)
+
+type ticketIssue struct {
+	IssueNo   string `json:"issueNo"`
+	IssueType string `json:"issueType"`
+	Channel   string `json:"channel"`
+	IssuedBy  string `json:"issuedBy"`
+	Reason    string `json:"reason"`
+	Status    string `json:"status"`
+	IssuedAt  string `json:"issuedAt"`
+	VoidedAt  string `json:"voidedAt,omitempty"`
+	QRPayload string `json:"qrPayload,omitempty"`
+}
+
+type ticketView struct {
+	ReservationNo string                    `json:"reservationNo"`
+	Status        string                    `json:"status"`
+	MovieTitle    string                    `json:"movieTitle"`
+	Date          string                    `json:"date"`
+	Start         string                    `json:"start"`
+	End           string                    `json:"end"`
+	Screen        string                    `json:"screen"`
+	Seats         []string                  `json:"seats"`
+	Tickets       []reservationLookupTicket `json:"tickets"`
+	CustomerName  string                    `json:"customerName"`
+	PaymentMethod string                    `json:"paymentMethod"`
+	PaymentStatus string                    `json:"paymentStatus"`
+	Amount        int                       `json:"amount"`
+	Issuable      bool                      `json:"issuable"`
+	Issue         *ticketIssue              `json:"issue"`
+	History       []ticketIssue             `json:"history,omitempty"`
+}
+
+type ticketAdminListItem struct {
+	ReservationNo string `json:"reservationNo"`
+	Status        string `json:"status"`
+	CustomerName  string `json:"customerName"`
+	MovieTitle    string `json:"movieTitle"`
+	Screen        string `json:"screen"`
+	StartAt       string `json:"startAt"`
+	PaymentStatus string `json:"paymentStatus"`
+	TicketStatus  string `json:"ticketStatus"` // none | issued | reissued
+	IssueCount    int    `json:"issueCount"`
+	LastIssuedAt  string `json:"lastIssuedAt"`
+}
+
+type ticketVerifyResult struct {
+	Valid   bool        `json:"valid"`
+	Message string      `json:"message"`
+	Ticket  *ticketView `json:"ticket,omitempty"`
+}
+
+type ticketIssueRequest struct {
+	Reason string `json:"reason"`
+}
+
+type ticketVerifyRequest struct {
+	Payload string `json:"payload"`
+}
+
+func (s *reservationStore) migrateTicketIssues(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS ticket_issues (
+		id             INTEGER PRIMARY KEY AUTOINCREMENT,
+		issue_no       TEXT    GENERATED ALWAYS AS ('T' || printf('%010d', id)) STORED UNIQUE,
+		reservation_id INTEGER NOT NULL REFERENCES reservations(id) ON DELETE CASCADE,
+		issue_type     TEXT    NOT NULL CHECK (issue_type IN ('issue', 'reissue')),
+		channel        TEXT    NOT NULL CHECK (channel IN ('member', 'guest', 'admin')),
+		admin_id       INTEGER,
+		reason         TEXT    NOT NULL DEFAULT '',
+		qr_token       TEXT    NOT NULL UNIQUE,
+		status         TEXT    NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'voided')),
+		issued_at      TEXT    NOT NULL,
+		voided_at      TEXT
+	)`)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.ExecContext(ctx, `CREATE UNIQUE INDEX IF NOT EXISTS idx_ticket_issues_active
+		ON ticket_issues(reservation_id) WHERE status = 'active'`)
+	return err
+}
+
+// ticketIssuableStatus は券面を出せる予約状態か。used は表示のみ許可し、新規発券はさせない。
+func ticketIssuableStatus(status string) bool {
+	return status == "confirmed"
+}
+
+// ---- お客様側 ----
+
+// MemberTicket は会員本人の予約について、有効な発券を返す。未発券なら初回発券する。
+func (s *reservationStore) MemberTicket(ctx context.Context, memberID int64, no string) (ticketView, error) {
+	no = strings.ToUpper(strings.TrimSpace(no))
+	if !validReservationNo(no) {
+		return ticketView{}, validationError("予約番号を確認してください。")
+	}
+	var id int64
+	err := s.db.QueryRowContext(ctx, `SELECT id FROM reservations WHERE reservation_no = ? AND member_id = ?`, no, memberID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ticketView{}, errReservationNotFound
+	}
+	if err != nil {
+		return ticketView{}, err
+	}
+	return s.customerTicket(ctx, id, ticketChannelMember)
+}
+
+// GuestTicket は予約照会と同じ本人確認（予約番号・メール・電話）で発券する。
+func (s *reservationStore) GuestTicket(ctx context.Context, req reservationLookupRequest) (ticketView, error) {
+	req = normalizeReservationLookupRequest(req)
+	if err := validateReservationLookupRequest(req); err != nil {
+		return ticketView{}, err
+	}
+	var id int64
+	err := s.db.QueryRowContext(ctx, `SELECT id FROM reservations WHERE reservation_no = ? AND lower(customer_email) = ? AND customer_tel = ?`,
+		req.ReservationID, req.Email, req.Tel).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ticketView{}, errReservationNotFound
+	}
+	if err != nil {
+		return ticketView{}, err
+	}
+	return s.customerTicket(ctx, id, ticketChannelGuest)
+}
+
+func (s *reservationStore) customerTicket(ctx context.Context, id int64, channel string) (ticketView, error) {
+	if err := s.expireStaleSeatHolds(ctx, time.Now().UTC().Format(time.RFC3339)); err != nil {
+		return ticketView{}, err
+	}
+	view, err := s.ticketView(ctx, id, false)
+	if err != nil {
+		return view, err
+	}
+	if view.Issue != nil {
+		return view, nil
+	}
+	if !view.Issuable {
+		return view, errTicketNotIssuable
+	}
+	if _, err := s.issueTicket(ctx, id, channel, 0, "", false); err != nil {
+		return ticketView{}, err
+	}
+	return s.ticketView(ctx, id, false)
+}
+
+// ---- 管理者側 ----
+
+func (s *reservationStore) AdminTickets(ctx context.Context, query, ticketStatus string) ([]ticketAdminListItem, error) {
+	query = strings.TrimSpace(query)
+	if len(query) > 100 {
+		return nil, validationError("検索語が長すぎます。")
+	}
+	if ticketStatus != "" && ticketStatus != "none" && ticketStatus != "issued" && ticketStatus != "reissued" {
+		return nil, validationError("発券状態を確認してください。")
+	}
+	if err := s.expireStaleSeatHolds(ctx, time.Now().UTC().Format(time.RFC3339)); err != nil {
+		return nil, err
+	}
+	like := "%" + query + "%"
+	rows, err := s.db.QueryContext(ctx, `SELECT * FROM (
+		SELECT r.reservation_no, r.status, r.customer_name, m.title, scr.name, sch.start_at,
+		       COALESCE((SELECT status FROM payments WHERE reservation_id = r.id ORDER BY id DESC LIMIT 1), ''),
+		       (SELECT COUNT(*) FROM ticket_issues ti WHERE ti.reservation_id = r.id) AS issue_count,
+		       COALESCE((SELECT MAX(issued_at) FROM ticket_issues ti WHERE ti.reservation_id = r.id), ''),
+		       EXISTS(SELECT 1 FROM ticket_issues ti WHERE ti.reservation_id = r.id AND ti.status = 'active') AS has_active,
+		       r.created_at AS created_at, r.id AS rid
+		  FROM reservations r
+		  JOIN schedules sch ON sch.id = r.schedule_id
+		  JOIN movies m ON m.id = sch.movie_id
+		  JOIN screens scr ON scr.id = sch.screen_id
+		 WHERE r.status IN ('confirmed', 'used')
+		   AND (? = '' OR r.reservation_no LIKE ? OR r.customer_name LIKE ? OR r.customer_email LIKE ? OR r.customer_tel LIKE ?)
+		) WHERE (? = ''
+		     OR (? = 'none' AND has_active = 0)
+		     OR (? = 'issued' AND has_active = 1 AND issue_count = 1)
+		     OR (? = 'reissued' AND has_active = 1 AND issue_count > 1))
+		ORDER BY created_at DESC, rid DESC LIMIT 200`,
+		query, like, like, like, like, ticketStatus, ticketStatus, ticketStatus, ticketStatus)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ticketAdminListItem{}
+	for rows.Next() {
+		var item ticketAdminListItem
+		var hasActive bool
+		var createdAt string
+		var rid int64
+		if err := rows.Scan(&item.ReservationNo, &item.Status, &item.CustomerName, &item.MovieTitle, &item.Screen, &item.StartAt,
+			&item.PaymentStatus, &item.IssueCount, &item.LastIssuedAt, &hasActive, &createdAt, &rid); err != nil {
+			return nil, err
+		}
+		switch {
+		case !hasActive:
+			item.TicketStatus = "none"
+		case item.IssueCount > 1:
+			item.TicketStatus = "reissued"
+		default:
+			item.TicketStatus = "issued"
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
+func (s *reservationStore) AdminTicket(ctx context.Context, no string) (ticketView, error) {
+	id, err := s.reservationIDByNo(ctx, no)
+	if err != nil {
+		return ticketView{}, err
+	}
+	return s.ticketView(ctx, id, true)
+}
+
+// AdminIssueTicket は窓口からの発券。有効な発券があれば理由必須の再発券として扱う。
+func (s *reservationStore) AdminIssueTicket(ctx context.Context, no string, adminID int64, reason string) (ticketView, error) {
+	reason = strings.TrimSpace(reason)
+	if exceedsRunes(reason, maxTicketReasonRunes) || hasControlChars(reason) {
+		return ticketView{}, validationError("理由は100文字以内で入力してください。")
+	}
+	id, err := s.reservationIDByNo(ctx, no)
+	if err != nil {
+		return ticketView{}, err
+	}
+	view, err := s.ticketView(ctx, id, false)
+	if err != nil {
+		return view, err
+	}
+	if !view.Issuable {
+		return view, errTicketNotIssuable
+	}
+	reissue := view.Issue != nil
+	if reissue && reason == "" {
+		return ticketView{}, validationError("再発券の理由を入力してください。")
+	}
+	if _, err := s.issueTicket(ctx, id, ticketChannelAdmin, adminID, reason, reissue); err != nil {
+		return ticketView{}, err
+	}
+	return s.ticketView(ctx, id, true)
+}
+
+// AdminVoidTicket は有効な発券を取り消す（QRコードを無効にする）。
+func (s *reservationStore) AdminVoidTicket(ctx context.Context, no string) (ticketView, error) {
+	id, err := s.reservationIDByNo(ctx, no)
+	if err != nil {
+		return ticketView{}, err
+	}
+	result, err := s.db.ExecContext(ctx, `UPDATE ticket_issues SET status = 'voided', voided_at = ? WHERE reservation_id = ? AND status = 'active'`,
+		time.Now().UTC().Format(time.RFC3339), id)
+	if err != nil {
+		return ticketView{}, err
+	}
+	if n, _ := result.RowsAffected(); n == 0 {
+		return ticketView{}, errTicketNotFound
+	}
+	return s.ticketView(ctx, id, true)
+}
+
+// VerifyTicket はQRコードの値を照合する。発券番号とトークンの両方が有効な発券と一致したときだけ有効。
+func (s *reservationStore) VerifyTicket(ctx context.Context, payload string) (ticketVerifyResult, error) {
+	parts := strings.Split(strings.TrimSpace(payload), ":")
+	if len(parts) != 3 || parts[0] != ticketQRPrefix || len(parts[1]) != 11 || len(parts[2]) == 0 || len(parts[2]) > 64 {
+		return ticketVerifyResult{Valid: false, Message: "HALシネマのチケットQRコードではありません。"}, nil
+	}
+	var reservationID int64
+	var token, status string
+	err := s.db.QueryRowContext(ctx, `SELECT reservation_id, qr_token, status FROM ticket_issues WHERE issue_no = ?`, parts[1]).Scan(&reservationID, &token, &status)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && subtle.ConstantTimeCompare([]byte(token), []byte(parts[2])) != 1) {
+		return ticketVerifyResult{Valid: false, Message: "発券記録が見つかりません。"}, nil
+	}
+	if err != nil {
+		return ticketVerifyResult{}, err
+	}
+	view, err := s.ticketView(ctx, reservationID, false)
+	if err != nil {
+		return ticketVerifyResult{}, err
+	}
+	switch {
+	case status != "active":
+		return ticketVerifyResult{Valid: false, Message: "再発券または取消により無効になったチケットです。", Ticket: &view}, nil
+	case view.Status == "used":
+		return ticketVerifyResult{Valid: false, Message: "入場済みのチケットです。", Ticket: &view}, nil
+	case view.Status != "confirmed":
+		return ticketVerifyResult{Valid: false, Message: "予約が有効ではありません。", Ticket: &view}, nil
+	}
+	return ticketVerifyResult{Valid: true, Message: "有効なチケットです。", Ticket: &view}, nil
+}
+
+// ---- 共通 ----
+
+func (s *reservationStore) reservationIDByNo(ctx context.Context, no string) (int64, error) {
+	no = strings.ToUpper(strings.TrimSpace(no))
+	if !validReservationNo(no) {
+		return 0, validationError("予約番号を確認してください。")
+	}
+	var id int64
+	err := s.db.QueryRowContext(ctx, `SELECT id FROM reservations WHERE reservation_no = ?`, no).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, errReservationNotFound
+	}
+	return id, err
+}
+
+func (s *reservationStore) issueTicket(ctx context.Context, reservationID int64, channel string, adminID int64, reason string, reissue bool) (string, error) {
+	token, err := randomToken(24)
+	if err != nil {
+		return "", err
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+	issueType := "issue"
+	if reissue {
+		issueType = "reissue"
+		if _, err := tx.ExecContext(ctx, `UPDATE ticket_issues SET status = 'voided', voided_at = ? WHERE reservation_id = ? AND status = 'active'`, now, reservationID); err != nil {
+			return "", err
+		}
+	} else {
+		var count int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM ticket_issues WHERE reservation_id = ?`, reservationID).Scan(&count); err != nil {
+			return "", err
+		}
+		if count > 0 {
+			issueType = "reissue"
+		}
+	}
+	var admin any
+	if adminID > 0 {
+		admin = adminID
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO ticket_issues(reservation_id, issue_type, channel, admin_id, reason, qr_token, status, issued_at)
+		VALUES (?, ?, ?, ?, ?, ?, 'active', ?)`, reservationID, issueType, channel, admin, reason, token, now); err != nil {
+		if isUniqueConstraintError(err) {
+			// 同時に発券された場合は、先に確定した発券を使う。
+			return "", nil
+		}
+		return "", err
+	}
+	return token, tx.Commit()
+}
+
+func (s *reservationStore) ticketView(ctx context.Context, id int64, withHistory bool) (ticketView, error) {
+	var view ticketView
+	var startAt, endAt string
+	err := s.db.QueryRowContext(ctx, `SELECT r.reservation_no, r.status, r.customer_name, m.title, scr.name, sch.start_at, sch.end_at,
+		COALESCE(pm.name, ''), COALESCE(p.status, ''), COALESCE(p.amount, 0)
+		FROM reservations r
+		JOIN schedules sch ON sch.id = r.schedule_id
+		JOIN movies m ON m.id = sch.movie_id
+		JOIN screens scr ON scr.id = sch.screen_id
+		LEFT JOIN payments p ON p.id = (SELECT id FROM payments WHERE reservation_id = r.id ORDER BY id DESC LIMIT 1)
+		LEFT JOIN payment_methods pm ON pm.id = p.payment_method_id
+		WHERE r.id = ?`, id).Scan(&view.ReservationNo, &view.Status, &view.CustomerName, &view.MovieTitle, &view.Screen, &startAt, &endAt,
+		&view.PaymentMethod, &view.PaymentStatus, &view.Amount)
+	if errors.Is(err, sql.ErrNoRows) {
+		return view, errReservationNotFound
+	}
+	if err != nil {
+		return view, err
+	}
+	view.Date = dateFromTimestamp(startAt)
+	view.Start = clockFromTimestamp(startAt)
+	view.End = clockFromTimestamp(endAt)
+	view.Issuable = ticketIssuableStatus(view.Status)
+	if view.Seats, err = s.adminReservationSeatCodes(ctx, id); err != nil {
+		return view, err
+	}
+	if view.Tickets, err = s.reservationTickets(ctx, id); err != nil {
+		return view, err
+	}
+	issues, err := s.ticketIssues(ctx, id)
+	if err != nil {
+		return view, err
+	}
+	for i := range issues {
+		if issues[i].Status == "active" && (view.Status == "confirmed" || view.Status == "used") {
+			active := issues[i]
+			view.Issue = &active
+		}
+		if withHistory {
+			issues[i].QRPayload = ""
+		}
+	}
+	if withHistory {
+		view.History = issues
+	}
+	return view, nil
+}
+
+func (s *reservationStore) ticketIssues(ctx context.Context, reservationID int64) ([]ticketIssue, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT ti.issue_no, ti.issue_type, ti.channel, COALESCE(au.login_id, ''), ti.reason, ti.status, ti.issued_at, COALESCE(ti.voided_at, ''), ti.qr_token
+		FROM ticket_issues ti LEFT JOIN admin_users au ON au.id = ti.admin_id
+		WHERE ti.reservation_id = ? ORDER BY ti.id DESC`, reservationID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ticketIssue{}
+	for rows.Next() {
+		var item ticketIssue
+		var token string
+		if err := rows.Scan(&item.IssueNo, &item.IssueType, &item.Channel, &item.IssuedBy, &item.Reason, &item.Status, &item.IssuedAt, &item.VoidedAt, &token); err != nil {
+			return nil, err
+		}
+		if item.Status == "active" {
+			item.QRPayload = ticketQRPrefix + ":" + item.IssueNo + ":" + token
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}

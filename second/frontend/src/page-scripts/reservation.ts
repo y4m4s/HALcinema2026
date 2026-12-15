@@ -2,6 +2,8 @@
 // @ts-nocheck
 import { escapeHtml, formatYen } from '../components/booking/utils'
 import { requestJSON } from './member-session'
+import { openTicketDialog } from '../ticket/ticketModal'
+import { downloadTicketPdf } from '../ticket/ticketPdf'
 
 export function runReservation() {
   const form = document.getElementById('reservation-lookup-form')
@@ -54,6 +56,7 @@ export function runReservation() {
       })
       if (disposed) return
       renderReservation(result)
+      bindTicketActions({ reservationId, email, tel })
       resultRoot.querySelector('[data-reservation-back]')?.addEventListener('click', () => {
         resultRoot.innerHTML = ''
         shell?.classList.remove('has-result')
@@ -121,8 +124,43 @@ export function runReservation() {
             <strong>${formatYen(payment.amount)}</strong>
           </div>
         </div>
+        ${reservation.status === 'confirmed' || reservation.status === 'used' ? `
+          <div class="member-history-ticket reservation-ticket-actions">
+            <button type="button" data-ticket-action="qr">QRコードを表示</button>
+            ${reservation.status === 'confirmed' ? '<button type="button" data-ticket-action="pdf">チケットをPDFで発券</button>' : ''}
+            <p class="member-history-ticket__error" data-ticket-error role="alert" hidden></p>
+          </div>
+        ` : ''}
       </section>
     `
+  }
+
+  // 予約照会と同じ本人確認情報でチケットを取得（未発券なら初回発券）する。
+  function bindTicketActions(identity) {
+    const buttons = Array.from(resultRoot.querySelectorAll('[data-ticket-action]'))
+    const error = resultRoot.querySelector('[data-ticket-error]')
+    buttons.forEach((button) => button.addEventListener('click', async () => {
+      buttons.forEach((b) => { b.disabled = true })
+      if (error) error.hidden = true
+      try {
+        const ticket = await requestJSON('/api/reservations/ticket', {
+          method: 'POST',
+          body: JSON.stringify(identity),
+          signal: lookupAbort.signal,
+        })
+        if (disposed) return
+        if (button.dataset.ticketAction === 'pdf') await downloadTicketPdf(ticket)
+        else await openTicketDialog(ticket)
+      } catch (cause) {
+        if (disposed) return
+        if (error) {
+          error.textContent = cause instanceof Error ? cause.message : 'チケットを発券できませんでした。'
+          error.hidden = false
+        }
+      } finally {
+        buttons.forEach((b) => { b.disabled = false })
+      }
+    }))
   }
 
   function renderError(message) {

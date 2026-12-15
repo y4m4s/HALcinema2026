@@ -1,0 +1,308 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { AdminLayout } from '../../components/AdminLayout'
+import { ADMIN_SCREEN_NAMES } from '../../constants'
+import { formatJstDateTime, formatJstShowtime } from '../../format'
+import {
+  getTicket, issueTicket, listTickets, verifyTicket, voidTicket,
+  type AdminTicketListItem, type TicketStatusFilter, type TicketVerifyResult,
+} from '../../api/tickets'
+import {
+  downloadTicketPdf, formatTicketDate, ticketLinesLabel, ticketQRDataURL, type TicketData,
+} from '../../../ticket/ticketPdf'
+import './tickets.css'
+
+// チケット発券管理（四次開発）。予約を検索して窓口発券・再発券・取消・PDF出力・QR照合を行う。
+
+const FILTERS: { value: TicketStatusFilter; label: string }[] = [
+  { value: '', label: 'すべて' },
+  { value: 'none', label: '未発券' },
+  { value: 'issued', label: '発券済み' },
+  { value: 'reissued', label: '再発券済み' },
+]
+
+const TICKET_STATUS_LABELS: Record<AdminTicketListItem['ticketStatus'], string> = {
+  none: '未発券',
+  issued: '発券済み',
+  reissued: '再発券済み',
+}
+
+const CHANNEL_LABELS: Record<string, string> = { member: '会員サイト', guest: '予約照会', admin: '窓口' }
+
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : '処理に失敗しました。'
+}
+
+export function TicketsPage() {
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<TicketStatusFilter>('')
+  const [items, setItems] = useState<AdminTicketListItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [listError, setListError] = useState('')
+  const [selectedNo, setSelectedNo] = useState('')
+  const [ticket, setTicket] = useState<TicketData | null>(null)
+  const [detailError, setDetailError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [reason, setReason] = useState('')
+  const [qrImage, setQrImage] = useState({ payload: '', url: '' })
+
+  const loadList = useCallback(async (q: string, status: TicketStatusFilter) => {
+    setLoading(true)
+    setListError('')
+    try {
+      setItems(await listTickets({ q, ticketStatus: status }))
+    } catch (error) {
+      setListError(errorMessage(error))
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => void loadList(query.trim(), filter), 250)
+    return () => window.clearTimeout(timer)
+  }, [query, filter, loadList])
+
+  useEffect(() => {
+    if (!selectedNo) return
+    let cancelled = false
+    getTicket(selectedNo)
+      .then((data) => { if (!cancelled) setTicket(data) })
+      .catch((error) => { if (!cancelled) { setTicket(null); setDetailError(errorMessage(error)) } })
+    return () => { cancelled = true }
+  }, [selectedNo])
+
+  useEffect(() => {
+    const payload = ticket?.issue?.qrPayload
+    if (!payload) return
+    let cancelled = false
+    void ticketQRDataURL(payload, 360).then((url) => { if (!cancelled) setQrImage({ payload, url }) })
+    return () => { cancelled = true }
+  }, [ticket?.issue?.qrPayload])
+
+  // 表示中の発券と一致するQR画像だけを使う（再発券・取消の直後に古いQRを出さない）。
+  const qr = ticket?.issue?.qrPayload && qrImage.payload === ticket.issue.qrPayload ? qrImage.url : ''
+
+  const select = (no: string) => {
+    setSelectedNo(no)
+    setTicket(null)
+    setDetailError('')
+    setNotice('')
+    setReason('')
+  }
+
+  const runAction = async (action: () => Promise<TicketData>, message: string, printAfter = false) => {
+    setBusy(true)
+    setDetailError('')
+    setNotice('')
+    try {
+      const updated = await action()
+      setTicket(updated)
+      setReason('')
+      if (printAfter && updated.issue) await downloadTicketPdf(updated)
+      setNotice(message)
+      void loadList(query.trim(), filter)
+    } catch (error) {
+      setDetailError(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const onIssue = (event: FormEvent) => {
+    event.preventDefault()
+    if (!ticket) return
+    const reissue = Boolean(ticket.issue)
+    if (reissue && !reason.trim()) { setDetailError('再発券の理由を入力してください。'); return }
+    void runAction(() => issueTicket(ticket.reservationNo, reason.trim()), reissue ? '再発券してPDFを出力しました。以前のQRコードは無効になりました。' : '発券してPDFを出力しました。', true)
+  }
+
+  const onPrint = async () => {
+    if (!ticket?.issue) return
+    setBusy(true)
+    setDetailError('')
+    try {
+      await downloadTicketPdf(ticket)
+      setNotice('PDFを出力しました。')
+    } catch (error) {
+      setDetailError(errorMessage(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const onVoid = () => {
+    if (!ticket?.issue) return
+    if (!window.confirm(`${ticket.reservationNo} の発券を取り消します。QRコードは使えなくなります。よろしいですか？`)) return
+    void runAction(() => voidTicket(ticket.reservationNo), '発券を取り消しました。')
+  }
+
+  return (
+    <AdminLayout active="tickets" eyebrow="ADMIN / TICKETS" title={ADMIN_SCREEN_NAMES.tickets}>
+      <div className="ticket-admin">
+        <section className="admin-card ticket-admin__list" aria-labelledby="ticket-list-title">
+          <h2 id="ticket-list-title" className="ticket-admin__heading">予約検索</h2>
+          <div className="admin-toolbar">
+            <label className="admin-search">
+              <span className="admin-search__icon" aria-hidden="true" />
+              <span className="admin-visually-hidden">予約を検索</span>
+              <input
+                type="search"
+                value={query}
+                maxLength={100}
+                placeholder="予約番号・氏名・メール・電話番号"
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </label>
+            <div className="admin-filter" role="group" aria-label="発券状態で絞り込み">
+              {FILTERS.map((item) => (
+                <button key={item.value || 'all'} type="button" className="admin-filter__item" aria-pressed={filter === item.value} onClick={() => setFilter(item.value)}>
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {listError && <p className="admin-alert admin-alert--error">{listError}</p>}
+          <div className="admin-table-wrap ticket-admin__table">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>予約番号</th>
+                  <th>お客様</th>
+                  <th>作品 / 上映</th>
+                  <th>発券状態</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading && items.length === 0 && <tr><td colSpan={4}>読み込み中…</td></tr>}
+                {!loading && items.length === 0 && <tr><td colSpan={4}>該当する予約はありません。</td></tr>}
+                {items.map((item) => (
+                  <tr key={item.reservationNo} className={item.reservationNo === selectedNo ? 'is-selected' : ''}>
+                    <td>
+                      <button type="button" className="ticket-admin__no" onClick={() => select(item.reservationNo)}>{item.reservationNo}</button>
+                    </td>
+                    <td>{item.customerName}</td>
+                    <td>
+                      <span className="ticket-admin__movie">{item.movieTitle}</span>
+                      <span className="ticket-admin__sub">{formatJstShowtime(item.startAt)} / {item.screen}</span>
+                    </td>
+                    <td>
+                      <span className={`ticket-admin__badge ticket-admin__badge--${item.ticketStatus}`}>{TICKET_STATUS_LABELS[item.ticketStatus]}</span>
+                      {item.status === 'used' && <span className="ticket-admin__sub">入場済み</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="admin-card ticket-admin__detail" aria-labelledby="ticket-detail-title">
+          <h2 id="ticket-detail-title" className="ticket-admin__heading">発券詳細</h2>
+          {notice && <p className="admin-alert admin-alert--success" role="status">{notice}</p>}
+          {detailError && <p className="admin-alert admin-alert--error" role="alert">{detailError}</p>}
+          {!selectedNo && <p className="ticket-admin__empty">左の一覧から予約番号を選んでください。</p>}
+          {selectedNo && !ticket && !detailError && <p className="ticket-admin__empty">読み込み中…</p>}
+          {ticket && (
+            <>
+              <div className="ticket-admin__summary">
+                <div className="ticket-admin__qr">
+                  {qr ? <img src={qr} alt={`${ticket.reservationNo} の入場用QRコード`} /> : <span>未発券</span>}
+                </div>
+                <dl className="ticket-admin__info">
+                  <div><dt>予約番号</dt><dd className="mono">{ticket.reservationNo}</dd></div>
+                  <div><dt>作品</dt><dd>{ticket.movieTitle}</dd></div>
+                  <div><dt>上映日時</dt><dd>{formatTicketDate(ticket.date)} {ticket.start}–{ticket.end}</dd></div>
+                  <div><dt>スクリーン</dt><dd>{ticket.screen}</dd></div>
+                  <div><dt>座席</dt><dd className="mono">{ticket.seats.join(' / ') || '-'}</dd></div>
+                  <div><dt>券種</dt><dd>{ticketLinesLabel(ticket.tickets)}</dd></div>
+                  <div><dt>お客様</dt><dd>{ticket.customerName} 様</dd></div>
+                  <div><dt>有効な発券</dt><dd className="mono">{ticket.issue ? `${ticket.issue.issueNo}（${formatJstDateTime(ticket.issue.issuedAt)}）` : 'なし'}</dd></div>
+                </dl>
+              </div>
+
+              {ticket.issuable ? (
+                <form className="ticket-admin__actions" onSubmit={onIssue}>
+                  {ticket.issue && (
+                    <label className="admin-field">
+                      <span className="admin-field__label">再発券の理由（必須）</span>
+                      <input className="admin-input" value={reason} maxLength={100} placeholder="例：お客様がチケットを紛失したため" onChange={(event) => setReason(event.target.value)} />
+                    </label>
+                  )}
+                  <div className="ticket-admin__buttons">
+                    <button type="submit" className="admin-btn admin-btn--primary" disabled={busy}>{ticket.issue ? '再発券してPDF出力' : '発券してPDF出力'}</button>
+                    {ticket.issue && <button type="button" className="admin-btn admin-btn--secondary" disabled={busy} onClick={() => void onPrint()}>PDFを再出力</button>}
+                    {ticket.issue && <button type="button" className="admin-btn admin-btn--danger" disabled={busy} onClick={onVoid}>発券を取消</button>}
+                  </div>
+                </form>
+              ) : (
+                <p className="ticket-admin__empty">{ticket.status === 'used' ? '入場済みのため発券できません。' : 'この予約は発券できない状態です。'}</p>
+              )}
+
+              <h3 className="ticket-admin__subheading">発券履歴</h3>
+              {ticket.history && ticket.history.length > 0 ? (
+                <table className="admin-table ticket-admin__history">
+                  <thead><tr><th>発券番号</th><th>区分</th><th>経路</th><th>発券日時</th><th>状態</th><th>理由</th></tr></thead>
+                  <tbody>
+                    {ticket.history.map((issue) => (
+                      <tr key={issue.issueNo}>
+                        <td className="mono">{issue.issueNo}</td>
+                        <td>{issue.issueType === 'reissue' ? '再発券' : '発券'}</td>
+                        <td>{CHANNEL_LABELS[issue.channel] ?? issue.channel}{issue.issuedBy ? `（${issue.issuedBy}）` : ''}</td>
+                        <td>{formatJstDateTime(issue.issuedAt)}</td>
+                        <td>{issue.status === 'active' ? '有効' : '無効'}</td>
+                        <td>{issue.reason || '―'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : <p className="ticket-admin__empty">発券履歴はありません。</p>}
+            </>
+          )}
+        </section>
+
+        <TicketVerifyCard />
+      </div>
+    </AdminLayout>
+  )
+}
+
+function TicketVerifyCard() {
+  const [payload, setPayload] = useState('')
+  const [result, setResult] = useState<TicketVerifyResult | null>(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const onSubmit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!payload.trim()) return
+    setBusy(true)
+    setError('')
+    try {
+      setResult(await verifyTicket(payload.trim()))
+    } catch (cause) {
+      setResult(null)
+      setError(errorMessage(cause))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="admin-card ticket-admin__verify" aria-labelledby="ticket-verify-title">
+      <h2 id="ticket-verify-title" className="ticket-admin__heading">QRコード照合</h2>
+      <p className="ticket-admin__hint">QRコードリーダーで読み取った値を入力すると、有効なチケットか確認できます。</p>
+      <form className="ticket-admin__verify-form" onSubmit={onSubmit}>
+        <input className="admin-input admin-input--mono" value={payload} maxLength={120} placeholder="HALCINEMA-TICKET:T0000000001:..." onChange={(event) => setPayload(event.target.value)} />
+        <button type="submit" className="admin-btn admin-btn--primary" disabled={busy || !payload.trim()}>照合する</button>
+      </form>
+      {error && <p className="admin-alert admin-alert--error">{error}</p>}
+      {result && (
+        <div className={`ticket-admin__verify-result ${result.valid ? 'is-valid' : 'is-invalid'}`} role="status">
+          <strong>{result.valid ? '✓ ' : '✕ '}{result.message}</strong>
+          {result.ticket && <span>{result.ticket.reservationNo} / {result.ticket.movieTitle} / {formatTicketDate(result.ticket.date)} {result.ticket.start} / 座席 {result.ticket.seats.join(' ')}</span>}
+        </div>
+      )}
+    </section>
+  )
+}

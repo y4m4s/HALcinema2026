@@ -281,6 +281,9 @@ func (s *reservationStore) init(ctx context.Context) error {
 	if err := s.migrateReservationSeatHistory(ctx); err != nil {
 		return err
 	}
+	if err := s.migrateTicketIssues(ctx); err != nil {
+		return err
+	}
 	if _, err := newMovieStore(s.db); err != nil {
 		return err
 	}

@@ -9,6 +9,7 @@ import { MovieListPage } from './pages/movies/MovieListPage'
 import { ReservationsPage } from './pages/reservations/ReservationsPage'
 import { SalesPage } from './pages/sales/SalesPage'
 import { SchedulesPage } from './pages/schedules/SchedulesPage'
+import { TicketsPage } from './pages/tickets/TicketsPage'
 import { ScheduleFormPage } from './pages/schedules/ScheduleFormPage'
 import { isAdminPath, matchAdminRoute } from './routes'
 
@@ -55,6 +56,7 @@ function AdminPages() {
       {route.name === 'scheduleEdit' && <ScheduleFormPage key={route.scheduleId} scheduleId={route.scheduleId} />}
       {route.name === 'sales' && <SalesPage />}
       {route.name === 'reservations' && <ReservationsPage />}
+      {route.name === 'tickets' && <TicketsPage />}
       {route.name === 'notFound' && (
         <AdminLayout active="dashboard" eyebrow="ADMIN / NOT FOUND" title="ページが見つかりません">
           <div className="admin-card admin-state">

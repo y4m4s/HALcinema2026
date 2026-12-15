@@ -16,6 +16,7 @@ DROP TABLE IF EXISTS member_sessions;
 DROP TABLE IF EXISTS admin_sessions;
 DROP TABLE IF EXISTS admin_audit_log;
 DROP TABLE IF EXISTS admin_users;
+DROP TABLE IF EXISTS ticket_issues;
 DROP TABLE IF EXISTS reservation_idempotency_keys;
 DROP TABLE IF EXISTS payments;
 DROP TABLE IF EXISTS reservation_seat_history;
@@ -365,6 +366,26 @@ CREATE TABLE payments (
     created_at         TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     updated_at         TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
+
+-- ============================================================
+-- ticket_issues: チケット発券履歴（四次開発 チケット発券システム）
+-- 有効(active)な発券は予約ごとに1件。再発券・取消で以前の発券は voided になる。
+-- QRコードの値は HALCINEMA-TICKET:<issue_no>:<qr_token>。
+-- ============================================================
+CREATE TABLE ticket_issues (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    issue_no       TEXT    GENERATED ALWAYS AS ('T' || printf('%010d', id)) STORED UNIQUE,
+    reservation_id INTEGER NOT NULL REFERENCES reservations(id) ON DELETE CASCADE,
+    issue_type     TEXT    NOT NULL CHECK (issue_type IN ('issue', 'reissue')),
+    channel        TEXT    NOT NULL CHECK (channel IN ('member', 'guest', 'admin')),
+    admin_id       INTEGER,
+    reason         TEXT    NOT NULL DEFAULT '',
+    qr_token       TEXT    NOT NULL UNIQUE,
+    status         TEXT    NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'voided')),
+    issued_at      TEXT    NOT NULL,
+    voided_at      TEXT
+);
+CREATE UNIQUE INDEX idx_ticket_issues_active ON ticket_issues(reservation_id) WHERE status = 'active';
 
 -- ============================================================
 -- reservation_idempotency_keys: 予約作成APIの冪等性管理

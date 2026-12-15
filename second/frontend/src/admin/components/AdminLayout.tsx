@@ -3,7 +3,7 @@ import '../admin.css'
 import { logoutAdmin, useAdminSession } from '../auth'
 import { ADMIN_SCREEN_NAMES } from '../constants'
 
-export type AdminNavKey = 'dashboard' | 'movies' | 'new' | 'schedules' | 'sales' | 'reservations'
+export type AdminNavKey = 'dashboard' | 'movies' | 'new' | 'schedules' | 'sales' | 'reservations' | 'tickets'
 
 // sub: 直前の機能の下に字下げして表示する項目
 const NAV_ITEMS: { key: AdminNavKey; label: string; href: string; sub?: boolean }[] = [
@@ -13,6 +13,7 @@ const NAV_ITEMS: { key: AdminNavKey; label: string; href: string; sub?: boolean 
   { key: 'schedules', label: ADMIN_SCREEN_NAMES.schedules, href: '/admin/schedules' },
   { key: 'sales', label: '売上管理', href: '/admin/sales' },
   { key: 'reservations', label: ADMIN_SCREEN_NAMES.reservations, href: '/admin/reservations' },
+  { key: 'tickets', label: ADMIN_SCREEN_NAMES.tickets, href: '/admin/tickets' },
 ]
 
 type AdminLayoutProps = PropsWithChildren<{
