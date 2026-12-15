@@ -1,10 +1,10 @@
-import { useRef } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { jstParts, type Schedule, type Screen } from '../schedules'
 import { ScheduleBadge } from './ScheduleBadge'
 import { ScheduleNotesBadge } from './ScheduleNotesBadge'
 import { Poster } from './Poster'
 
-export function ScheduleTimeline({ date, items, screens }: { date: string; items: Schedule[]; screens: Screen[] }) {
+export function ScheduleTimeline({ date, items, screens, heading }: { date: string; items: Schedule[]; screens: Screen[]; heading: ReactNode }) {
   const axisRef = useRef<HTMLDivElement>(null)
   const drag = useRef<{ id: number; x: number; left: number } | null>(null)
   const dragged = useRef(false)
@@ -18,7 +18,7 @@ export function ScheduleTimeline({ date, items, screens }: { date: string; items
   const ticks = Array.from({ length: (end - start) / 60 + 1 }, (_, i) => start + i * 60)
   return <section className="admin-card timeline" aria-label={`${date}のスクリーン別タイムライン`}>
     <div className="timeline-sticky-header">
-      <div className="timeline-heading"><h2>上映スケジュール</h2><span role="status">{date.replaceAll('-', '/')} · 全{items.length}件</span></div>
+      {heading}
       <div className="timeline-axis-viewport" ref={axisRef}><div style={{ minWidth: `calc(var(--timeline-label-width, 160px) + ${(end - start) * scale}px)` }}>
       <div className="timeline-row timeline-axis"><div className="timeline-label">スクリーン</div><div className="timeline-track" style={{ width: (end - start) * scale }}>{ticks.map((tick) => <span className="timeline-tick" key={tick} style={{ left: (tick - start) * scale }}>{tick >= 1440 ? '翌' : ''}{String(Math.floor(tick / 60) % 24).padStart(2, '0')}:00</span>)}</div></div>
       </div></div>
