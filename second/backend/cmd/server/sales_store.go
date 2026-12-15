@@ -388,10 +388,12 @@ func (s *salesStore) Summary(ctx context.Context, f salesFilter) (salesSummaryRe
 // ---------- 推移 ----------
 
 type salesTrendPoint struct {
-	Period       string `json:"period"`
-	Sales        int    `json:"sales"`
-	Tickets      int    `json:"tickets"`
-	Reservations int    `json:"reservations"`
+	Previous     salesTotals  `json:"previous"`
+	LastYear     *salesTotals `json:"lastYear,omitempty"`
+	Period       string       `json:"period"`
+	Sales        int          `json:"sales"`
+	Tickets      int          `json:"tickets"`
+	Reservations int          `json:"reservations"`
 }
 
 type salesTrendsResponse struct {
@@ -401,57 +403,47 @@ type salesTrendsResponse struct {
 }
 
 func (s *salesStore) Trends(ctx context.Context, f salesFilter, interval string) (salesTrendsResponse, error) {
-	format := "%Y-%m-%d"
+	return s.trendsAt(ctx, f, interval, time.Now().In(salesLocation))
+}
+
+func (s *salesStore) trendsAt(ctx context.Context, f salesFilter, interval string, now time.Time) (salesTrendsResponse, error) {
+	window := f
+	window.From = f.From.AddDate(0, 0, -7)
 	if interval == salesIntervalMonth {
-		format = "%Y-%m"
+		window.From = time.Date(f.From.Year()-1, f.From.Month(), 1, 0, 0, 0, 0, salesLocation)
 	}
-	cte, args := f.salesCTE()
-	// '+9 hours' で日本時間の日付・月に変換する（+09:00 付きの値もUTCに直してから足される）。
+	// 比較期間もまとめて日別に集計。当日の比較用に現在時刻の前後を分ける。
+	cte, args := window.salesCTE()
 	rows, err := s.db.QueryContext(ctx, cte+`
-	    SELECT strftime('`+format+`', s.basis_at, '+9 hours') AS period,
-	           SUM(s.amount),
-	           COALESCE(SUM(q.tickets), 0),
-	           COUNT(*)
+	    SELECT date(s.basis_at, '+9 hours') AS day,
+	           time(s.basis_at, '+9 hours') <= ? AS elapsed,
+	           SUM(s.amount), COALESCE(SUM(q.tickets), 0), COUNT(*)
 	      FROM sales AS s
 	      LEFT JOIN qty AS q ON q.reservation_id = s.reservation_id
-	     GROUP BY period`, args...)
+	     GROUP BY day, elapsed`, append(args, now.Format("15:04:05"))...)
 	if err != nil {
 		return salesTrendsResponse{}, err
 	}
 	defer rows.Close()
-
-	found := map[string]salesTrendPoint{}
+	days := map[string]salesDay{}
 	for rows.Next() {
-		var point salesTrendPoint
-		var period sql.NullString
-		if err := rows.Scan(&period, &point.Sales, &point.Tickets, &point.Reservations); err != nil {
+		var key string
+		var elapsed bool
+		var totals salesTotals
+		if err := rows.Scan(&key, &elapsed, &totals.Sales, &totals.Tickets, &totals.Reservations); err != nil {
 			return salesTrendsResponse{}, err
 		}
-		point.Period = period.String
-		found[point.Period] = point
+		day := days[key]
+		day.full.add(totals)
+		if elapsed {
+			day.elapsed = totals
+		}
+		days[key] = day
 	}
 	if err := rows.Err(); err != nil {
 		return salesTrendsResponse{}, err
 	}
-
-	// 売上のない日・月も0として並べる。
-	points := []salesTrendPoint{}
-	if interval == salesIntervalMonth {
-		for m := time.Date(f.From.Year(), f.From.Month(), 1, 0, 0, 0, 0, salesLocation); !m.After(f.To); m = m.AddDate(0, 1, 0) {
-			key := m.Format("2006-01")
-			point := found[key]
-			point.Period = key
-			points = append(points, point)
-		}
-	} else {
-		for d := f.From; !d.After(f.To); d = d.AddDate(0, 0, 1) {
-			key := d.Format("2006-01-02")
-			point := found[key]
-			point.Period = key
-			points = append(points, point)
-		}
-	}
-
+	points := trendPeriods(days, f, interval, now)
 	return salesTrendsResponse{salesMeta: newSalesMeta(f), Interval: interval, Points: points}, nil
 }
 

@@ -900,3 +900,29 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+
+.sales-comparison {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  padding: 14px 24px 0;
+  color: var(--text2);
+  font-size: 12px;
+}
+.sales-comparison__legend::before,
+.sales-comparison__legend span::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 6px;
+  background: var(--accent2);
+}
+.admin-sales-chart__bar.is-base,
+.sales-comparison__legend span::before { background: #788699; }
+.admin-sales-chart__col:hover { background: #859cb515; }
+.admin-sales-chart__bar { min-width: 0; }
+.admin-table td[data-change="1"] { color: #7fd8a6; }
+.admin-table td[data-change="-1"] { color: var(--admin-danger); }

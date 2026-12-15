@@ -1,7 +1,7 @@
-import { useCallback, useMemo } from 'react'
-import { getSalesSummary } from '../api/sales'
+import { useMemo } from 'react'
+import { getSalesTrends } from '../api/sales'
 import { AdminLayout } from '../components/AdminLayout'
-import type { SalesFilterQuery } from '../salesTypes'
+import { addDays } from '../format'
 import { DashboardKpis } from './dashboard/DashboardKpis'
 import { DashboardSalesWeek } from './dashboard/DashboardSalesWeek'
 import { useTodayShowings } from './dashboard/useTodayShowings'
@@ -9,23 +9,20 @@ import { useSalesResource } from './sales/useSalesQuery'
 import './DashboardPage.css'
 import { TodayOperations } from './TodayOperations'
 
-const loadSummary = (filter: SalesFilterQuery, signal: AbortSignal) => getSalesSummary(filter, signal)
-
 // ダッシュボード（/admin）。毎日の営業で「今日どうなっているか」を1画面で把握できるようにする。
 // 上段：今日の集計 / 中段左：今日の上映 / 中段右：直近7日間の売上
 export function DashboardPage() {
   const today = useTodayShowings()
   const { date } = today
-  // 今日の売上（購入日基準）
-  const salesFilter = useMemo<SalesFilterQuery>(() => ({ from: date, to: date, basis: 'purchase', movieId: '', scheduleId: '' }), [date])
-  const sales = useSalesResource(loadSummary, salesFilter)
-  const { retry: retrySales } = sales
-  // 「更新」では上映と売上をまとめて読み直す（1分ごとの自動更新は上映だけ）
-  const { refresh: refreshShowings } = today
-  const refresh = useCallback(() => {
-    refreshShowings()
-    retrySales()
-  }, [refreshShowings, retrySales])
+  const weekArgs = useMemo(() => ({ from: addDays(date, -6), to: date, basis: 'purchase' as const, movieId: '', scheduleId: '', interval: 'day' as const }), [date])
+  const monthArgs = useMemo(() => ({ ...weekArgs, from: date.slice(0, 7) + '-01', interval: 'month' as const }), [weekArgs, date])
+  const week = useSalesResource(getSalesTrends, weekArgs)
+  const month = useSalesResource(getSalesTrends, monthArgs)
+  const refresh = () => {
+    today.refresh()
+    week.retry()
+    month.retry()
+  }
   const showings = { ...today, refresh }
 
   return (
@@ -44,10 +41,10 @@ export function DashboardPage() {
         </>
       }
     >
-      <DashboardKpis showings={showings} sales={sales.state} />
+      <DashboardKpis date={date} week={week.state} month={month.state} />
       <div className="dashboard-main">
         <TodayOperations data={showings} />
-        <DashboardSalesWeek date={date} />
+        <DashboardSalesWeek date={date} state={week.state} retry={week.retry} />
       </div>
     </AdminLayout>
   )

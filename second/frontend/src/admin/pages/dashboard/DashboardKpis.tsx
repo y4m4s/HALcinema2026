@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { formatCount, formatYen } from '../../format'
-import type { SalesSummary } from '../../salesTypes'
+import type { SalesTrends } from '../../salesTypes'
 import type { SalesResource } from '../sales/useSalesQuery'
-import { seatLevel, type TodayShowings } from './useTodayShowings'
+import { growth } from '../sales/comparison'
 
 type KpiProps = { label: string; en: string; value: ReactNode; unit?: string; sub?: ReactNode; href?: string; loading: boolean }
 
@@ -38,86 +38,30 @@ function Kpi({ label, en, value, unit, sub, href, loading }: KpiProps) {
   )
 }
 
-// 前日比。色だけに頼らず、記号と文字でも増減を示す。
-function DayDelta({ current, previous }: { current: number; previous: number }) {
-  if (previous === 0) return <span>前日 ―</span>
-  const rate = ((current - previous) / previous) * 100
-  if (Math.abs(rate) < 0.05) return <span>前日比 ±0.0%</span>
-  const up = rate > 0
-  return (
-    <span className={up ? 'dashboard-kpi__up' : 'dashboard-kpi__down'}>
-      <span aria-hidden="true">{up ? '▲' : '▼'}</span> 前日比 {up ? '+' : '−'}
-      {Math.abs(rate).toFixed(1)}%
-    </span>
-  )
-}
+type Props = { date: string; week: SalesResource<SalesTrends>; month: SalesResource<SalesTrends> }
 
-// ダッシュボード上段の集計カード。今日の運営で最初に見る数字を4つに絞る。
-export function DashboardKpis({ showings, sales }: { showings: TodayShowings; sales: SalesResource<SalesSummary> }) {
-  const { date, now, items } = showings
-  const published = (items ?? []).filter((item) => item.status === 'published')
-  const upcoming = published.filter((item) => Date.parse(item.startAt) > now)
-  const capacity = published.reduce((sum, item) => sum + item.capacity, 0)
-  const occupied = published.reduce((sum, item) => sum + item.occupied, 0)
-  const { rate } = seatLevel({ capacity, occupied })
-  const leftBeforeStart = upcoming.reduce((sum, item) => sum + seatLevel(item).left, 0)
-  const showingsLoading = items === null && !showings.error
-  const summary = sales.kind === 'ready' ? sales.data : null
-
+export function DashboardKpis({ date, week, month }: Props) {
   return (
-    <div className="dashboard-kpis" aria-label="今日の集計">
-      <Kpi
-        label="今日の売上"
-        en="SALES"
-        href={`/admin/sales?from=${date}&to=${date}`}
-        loading={sales.kind === 'loading'}
-        value={summary ? formatYen(summary.current.sales) : '—'}
-        sub={
-          summary ? (
-            <>
-              <DayDelta current={summary.current.sales} previous={summary.previous.sales} />
-              <span>
-                {formatCount(summary.current.tickets)}枚・{formatCount(summary.current.reservations)}件
-              </span>
-            </>
-          ) : (
-            <span>売上を読み込めませんでした</span>
-          )
-        }
-      />
-      <Kpi
-        label="本日の上映"
-        en="SHOWINGS"
-        href={`/admin/schedules?date=${date}`}
-        loading={showingsLoading}
-        value={items ? formatCount(published.length) : '—'}
-        unit="回"
-        sub={<span>これから {formatCount(upcoming.length)}回</span>}
-      />
-      <Kpi
-        label="本日分の予約"
-        en="BOOKINGS"
-        href="/admin/reservations"
-        loading={showingsLoading}
-        value={items ? formatCount(published.reduce((sum, item) => sum + item.orders, 0)) : '—'}
-        unit="件"
-        sub={<span>販売済み {formatCount(occupied)}席</span>}
-      />
-      <Kpi
-        label="本日の販売率"
-        en="OCCUPANCY"
-        loading={showingsLoading}
-        value={items && rate !== null ? rate : '—'}
-        unit={items && rate !== null ? '%' : undefined}
-        sub={
-          <>
-            <span>開始前の残席 {formatCount(leftBeforeStart)}席</span>
-            <span className="dashboard-kpi__bar" aria-hidden="true">
-              <span style={{ width: `${rate ?? 0}%` }} />
-            </span>
-          </>
-        }
-      />
+    <div className="dashboard-kpis" aria-label="購入日別の売上と販売枚数">
+      {([week, month]).map((resource, index) => {
+        const point = resource.kind === 'ready' ? resource.data.points.at(-1) : undefined
+        const from = index ? date.slice(0, 7) + '-01' : date
+        const comparison = index ? '前月同期間比' : '先週同曜日比'
+        return (['sales', 'tickets'] as const).map((metric) => {
+          const sales = metric === 'sales'
+          const label = (index ? '今月の' : '本日の') + (sales ? '売上' : '販売枚数')
+          const current = point?.[metric] ?? 0
+          const previous = point?.previous[metric] ?? 0
+          const tone = !previous || current === previous ? '' : current > previous ? 'dashboard-kpi__up' : 'dashboard-kpi__down'
+          return <Kpi key={label} label={label} en={metric.toUpperCase()}
+            href={`/admin/sales?from=${from}&to=${date}`}
+            loading={resource.kind === 'loading'}
+            value={point ? (sales ? formatYen(current) : formatCount(current)) : '—'}
+            unit={!sales && point ? '枚' : undefined}
+            sub={point ? <span>{comparison} <strong className={tone}>{growth(current, previous)}</strong></span> : '集計を読み込めませんでした'}
+          />
+        })
+      })}
     </div>
   )
 }
