@@ -20,6 +20,7 @@ export type Schedule = {
   status: ScheduleStatus
   displayStatus: DisplayStatus
   notes: string
+  hasActiveReservations: boolean
   reservationCount: number
   createdAt: string
   updatedAt: string

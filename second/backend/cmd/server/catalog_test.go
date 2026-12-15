@@ -78,12 +78,21 @@ func TestCatalogPublicationAndResize(t *testing.T) {
 	if _, err = movies.db.Exec(`INSERT INTO reservations (schedule_id,customer_name,customer_email,customer_tel,status) VALUES (?,'テスト','test@example.com','09012345678','confirmed')`, first.ID); err != nil {
 		t.Fatal(err)
 	}
+	input.Publication = "published"
 	input.DurationMin = 90
 	if _, _, err = movies.Update(ctx, film.ID, input, ""); err == nil {
 		t.Fatal("reserved showtime resized")
 	}
 	check(true, "14:45")
 	input.DurationMin = 105
+	input.Publication = "hidden"
+	if _, _, err = movies.Update(ctx, film.ID, input, ""); err == nil {
+		t.Fatal("reserved showtime hidden")
+	}
+	check(true, "14:45")
+	if _, err = movies.db.Exec(`UPDATE reservations SET status='cancelled' WHERE schedule_id=?`, first.ID); err != nil {
+		t.Fatal(err)
+	}
 	if _, _, err = movies.Update(ctx, film.ID, input, ""); err != nil {
 		t.Fatal(err)
 	}

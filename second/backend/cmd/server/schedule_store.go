@@ -15,12 +15,13 @@ import (
 var scheduleRulesSQL string
 
 var (
-	errScheduleNotFound     = errors.New("上映回が見つかりません。")
-	errScheduleConflict     = errors.New("同じスクリーンの上映と重複しています。清掃・入れ替え時間も確保してください。")
-	errScheduleLocked       = errors.New("終了済みの上映回は編集・削除できません。")
-	errScheduleReserved     = errors.New("予約履歴がある上映回は作品・日時・スクリーンを変更できず、削除もできません。中止への変更は可能です。")
-	errScheduleCancelled    = errors.New("中止した上映回は履歴として保持します。備考のみ変更できます。")
-	errScheduleStartHistory = errors.New("同じスクリーン・開始日時の上映履歴が存在します。開始時刻を変更してください。")
+	errScheduleNotFound       = errors.New("上映回が見つかりません。")
+	errScheduleConflict       = errors.New("同じスクリーンの上映と重複しています。清掃・入れ替え時間も確保してください。")
+	errScheduleLocked         = errors.New("終了済みの上映回は編集・削除できません。")
+	errScheduleStatusReserved = errors.New("予約または仮押さえがあるため公開状態を変更できません。最新の予約状況を確認してください。")
+	errScheduleReserved       = errors.New("予約履歴がある上映回は作品・日時・スクリーンを変更できず、削除もできません。")
+	errScheduleCancelled      = errors.New("中止した上映回は履歴として保持します。備考のみ変更できます。")
+	errScheduleStartHistory   = errors.New("同じスクリーン・開始日時の上映履歴が存在します。開始時刻を変更してください。")
 )
 
 var scheduleJST = time.FixedZone("Asia/Tokyo", 9*60*60)
@@ -39,20 +40,21 @@ type scheduleFieldError struct{ Fields map[string]string }
 func (e scheduleFieldError) Error() string { return "入力内容を確認してください。" }
 
 type adminSchedule struct {
-	ID               int64  `json:"id"`
-	MovieID          string `json:"movieId"`
-	MovieTitle       string `json:"movieTitle"`
-	MoviePosterURL   string `json:"moviePosterUrl"`
-	ScreenID         string `json:"screenId"`
-	ScreenName       string `json:"screenName"`
-	StartAt          string `json:"startAt"`
-	EndAt            string `json:"endAt"`
-	Status           string `json:"status"`
-	DisplayStatus    string `json:"displayStatus"`
-	Notes            string `json:"notes"`
-	ReservationCount int    `json:"reservationCount"`
-	CreatedAt        string `json:"createdAt"`
-	UpdatedAt        string `json:"updatedAt"`
+	ID                    int64  `json:"id"`
+	MovieID               string `json:"movieId"`
+	MovieTitle            string `json:"movieTitle"`
+	MoviePosterURL        string `json:"moviePosterUrl"`
+	ScreenID              string `json:"screenId"`
+	ScreenName            string `json:"screenName"`
+	StartAt               string `json:"startAt"`
+	EndAt                 string `json:"endAt"`
+	Status                string `json:"status"`
+	DisplayStatus         string `json:"displayStatus"`
+	Notes                 string `json:"notes"`
+	HasActiveReservations bool   `json:"hasActiveReservations"`
+	ReservationCount      int    `json:"reservationCount"`
+	CreatedAt             string `json:"createdAt"`
+	UpdatedAt             string `json:"updatedAt"`
 }
 type adminScreen struct {
 	ID       string `json:"id"`
@@ -115,15 +117,18 @@ func (s *scheduleStore) migrate(ctx context.Context) error {
 	return tx.Commit()
 }
 
+const activeReservationsSQL = `EXISTS (SELECT 1 FROM reservations r WHERE r.schedule_id = s.id
+    AND r.status IN ('pending','confirmed','used'))`
+
 const scheduleSelect = `SELECT s.id, s.movie_id, m.title, COALESCE(m.poster_url, ''), s.screen_id, scr.name,
-    s.start_at, s.end_at, s.status, s.notes,
+    s.start_at, s.end_at, s.status, s.notes, ` + activeReservationsSQL + `,
     (SELECT COUNT(*) FROM reservations r WHERE r.schedule_id = s.id), s.created_at, s.updated_at
     FROM schedules s JOIN movies m ON m.id = s.movie_id JOIN screens scr ON scr.id = s.screen_id`
 
 func scanSchedule(row interface{ Scan(...any) error }) (adminSchedule, error) {
 	var s adminSchedule
 	err := row.Scan(&s.ID, &s.MovieID, &s.MovieTitle, &s.MoviePosterURL, &s.ScreenID, &s.ScreenName,
-		&s.StartAt, &s.EndAt, &s.Status, &s.Notes, &s.ReservationCount, &s.CreatedAt, &s.UpdatedAt)
+		&s.StartAt, &s.EndAt, &s.Status, &s.Notes, &s.HasActiveReservations, &s.ReservationCount, &s.CreatedAt, &s.UpdatedAt)
 	s.DisplayStatus = s.Status
 	if end, e := time.Parse(time.RFC3339, s.EndAt); e == nil && !end.After(time.Now()) && s.Status != "cancelled" {
 		s.DisplayStatus = "ended"
@@ -330,6 +335,9 @@ func (s *scheduleStore) Save(ctx context.Context, id int64, input scheduleInput)
 	}
 	if id > 0 && old.Status == "cancelled" && (structural || in.Status != "cancelled") {
 		return old, errScheduleCancelled
+	}
+	if old.HasActiveReservations && old.Status != in.Status {
+		return old, errScheduleStatusReserved
 	}
 	if id > 0 && old.ReservationCount > 0 && structural {
 		return old, errScheduleReserved

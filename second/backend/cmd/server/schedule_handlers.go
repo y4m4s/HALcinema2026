@@ -104,7 +104,7 @@ func writeScheduleError(c *gin.Context, err error) {
 		writeAPIError(c, http.StatusNotFound, err.Error())
 	case errors.Is(err, errScheduleConflict), strings.Contains(err.Error(), "schedule overlaps"):
 		c.JSON(http.StatusConflict, gin.H{"error": errScheduleConflict.Error(), "fields": gin.H{"startTime": errScheduleConflict.Error()}})
-	case errors.Is(err, errScheduleLocked), errors.Is(err, errScheduleReserved), errors.Is(err, errScheduleCancelled), errors.Is(err, errScheduleStartHistory):
+	case errors.Is(err, errScheduleLocked), errors.Is(err, errScheduleStatusReserved), errors.Is(err, errScheduleReserved), errors.Is(err, errScheduleCancelled), errors.Is(err, errScheduleStartHistory):
 		writeAPIError(c, http.StatusConflict, err.Error())
 	default:
 		log.Printf("schedule admin error: %v", err)

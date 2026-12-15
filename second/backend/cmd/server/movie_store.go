@@ -374,6 +374,26 @@ func (s *movieStore) Update(ctx context.Context, id string, in adminMovieInput, 
 		return adminMovie{}, "", err
 	}
 
+	if in.Status != "now" || (in.Publication != "" && in.Publication != "published") {
+		var reserved bool
+		err := tx.QueryRowContext(ctx, `SELECT EXISTS (
+			SELECT 1 FROM schedules s JOIN movies m ON m.id=s.movie_id
+			WHERE s.movie_id=? AND m.status='now' AND m.publication='published'
+			AND s.status='published' AND unixepoch(s.end_at)>unixepoch('now')
+			AND `+activeReservationsSQL+`)`, id).Scan(&reserved)
+		if err != nil {
+			return adminMovie{}, "", err
+		}
+		if reserved {
+			field := "status"
+			if in.Status == "now" {
+				field = "publication"
+			}
+			return adminMovie{}, "", movieValidationError{Fields: map[string]string{
+				field: "予約または仮押さえのある上映回があるため、上映中・公開のままにしてください。",
+			}}
+		}
+	}
 	if oldDuration != in.DurationMin {
 		if err := resizeShowings(ctx, tx, id, in.DurationMin); err != nil {
 			return adminMovie{}, "", err
