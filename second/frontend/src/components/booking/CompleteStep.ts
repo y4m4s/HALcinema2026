@@ -1,12 +1,23 @@
 /* eslint-disable */
 // @ts-nocheck
-import { escapeAttr, escapeHtml } from './utils'
+import { escapeAttr, escapeHtml, formatPaymentDue, formatYen } from './utils'
 
-export function CompleteStep({ confirmationNo, copied }) {
+export function CompleteStep({ confirmationNo, copied, unpaid = null }) {
   return `
     <section class="booking-step-panel complete">
-      <h2>購入が完了しました</h2>
-      <p>予約番号を控えてください。</br>入場時は予約番号と本人確認書類をご用意ください。</p>
+      ${unpaid ? `
+        <h2>お支払いが必要です</h2>
+        <p>座席を仮押さえしました。購入はまだ完了していません。</br>予約番号を控え、支払期限までにお支払いください。</p>
+        <dl class="complete-payment">
+          <div class="complete-payment-due"><dt>支払期限</dt><dd>${escapeHtml(formatPaymentDue(unpaid.dueAt) || '-')}</dd></div>
+          <div><dt>お支払い金額</dt><dd>${formatYen(unpaid.amount)}</dd></div>
+          <div><dt>お支払い先</dt><dd>${escapeHtml(unpaid.store || '-')}</dd></div>
+        </dl>
+        <p>支払期限を過ぎると予約は自動で取り消され、座席は確保されません。</p>
+      ` : `
+        <h2>購入が完了しました</h2>
+        <p>予約番号を控えてください。</br>入場時は予約番号と本人確認書類をご用意ください。</p>
+      `}
       <div class="complete-number">
         <span>予約番号</span>
         <div class="complete-number-row">

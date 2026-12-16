@@ -1,6 +1,6 @@
 /* eslint-disable */
 // @ts-nocheck
-import { escapeHtml, formatYen } from '../components/booking/utils'
+import { escapeHtml, formatPaymentDue, formatYen } from '../components/booking/utils'
 import { requestJSON } from './member-session'
 
 export function runReservation() {
@@ -75,6 +75,7 @@ export function runReservation() {
     const surcharge = reservation.surcharge || {}
     const payment = reservation.payment || {}
     const customer = reservation.customer || {}
+    const paymentDue = formatPaymentDue(payment.dueAt)
 
     resultRoot.innerHTML = `
       <section class="reservation-detail-panel">
@@ -88,6 +89,7 @@ export function runReservation() {
             <strong>${escapeHtml(statusLabel(reservation.status))}</strong>
           </div>
           </div>
+        ${renderPaymentNotice(reservation.status, paymentDue)}
         <div class="review-grid reservation-review-grid">
           ${reviewItem('予約番号', reservation.reservationId)}
           ${reviewItem('上映日時', `${dateLabel(reservation.date)} ${reservation.start || ''} - ${reservation.end || ''}`)}
@@ -98,6 +100,7 @@ export function runReservation() {
           ${reviewItem('電話番号', customer.tel)}
           ${reviewItem('支払方法', payment.method)}
           ${reviewItem('支払状況', paymentStatusLabel(payment.status))}
+          ${paymentDue && (reservation.status === 'pending' || reservation.status === 'expired') ? reviewItem('支払期限', paymentDue) : ''}
         </div>
         <div class="review-tickets reservation-ticket-lines">
           ${tickets.map((ticket) => `
@@ -154,6 +157,26 @@ function reviewItem(label, value) {
       <strong>${escapeHtml(value || '-')}</strong>
     </div>
   `
+}
+
+function renderPaymentNotice(status, paymentDue) {
+  if (status === 'pending') {
+    return `
+      <div class="reservation-payment-notice" role="status">
+        <strong>お支払いが必要です${paymentDue ? `（期限：${escapeHtml(paymentDue)}）` : ''}</strong>
+        <span>支払期限を過ぎると予約は自動で取り消され、座席は確保されません。</span>
+      </div>
+    `
+  }
+  if (status === 'expired') {
+    return `
+      <div class="reservation-payment-notice is-expired" role="status">
+        <strong>支払期限を過ぎたため、予約は取り消されました</strong>
+        <span>座席は確保されていません。ご覧になる場合は、もう一度ご予約ください。</span>
+      </div>
+    `
+  }
+  return ''
 }
 
 function statusLabel(status) {

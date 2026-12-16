@@ -1783,6 +1783,44 @@
   line-height: 1.9;
 }
 
+.complete-payment {
+  width: min(420px, 100%);
+  margin: 0;
+  border: 1px solid rgba(224, 174, 58, 0.55);
+  background: rgba(224, 174, 58, 0.08);
+}
+
+.complete-payment div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 18px;
+}
+
+.complete-payment div + div {
+  border-top: 1px solid rgba(224, 174, 58, 0.25);
+}
+
+.complete-payment dt {
+  flex: 0 0 auto;
+  color: var(--text2);
+  font-size: 12px;
+}
+
+.complete-payment dd {
+  margin: 0;
+  color: #fff;
+  font-size: 15px;
+  text-align: right;
+}
+
+.complete-payment-due dd {
+  color: #f1d184;
+  font-size: 20px;
+  font-weight: 700;
+}
+
 .complete-number {
   border: 1px solid var(--border);
   min-width: min(420px, 100%);

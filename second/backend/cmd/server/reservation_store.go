@@ -121,6 +121,7 @@ type reservationCreateResponse struct {
 	ConfirmationNo string `json:"confirmationNo"`
 	Amount         int    `json:"amount"`
 	Status         string `json:"status"`
+	PaymentDueAt   string `json:"paymentDueAt,omitempty"`
 	Replayed       bool   `json:"-"`
 }
 
@@ -164,6 +165,7 @@ type reservationLookupPayment struct {
 	Method string `json:"method"`
 	Status string `json:"status"`
 	Amount int    `json:"amount"`
+	DueAt  string `json:"dueAt,omitempty"`
 }
 
 type reservationLookupCustomer struct {
@@ -1081,12 +1083,13 @@ func (s *reservationStore) Lookup(ctx context.Context, req reservationLookupRequ
 		surchargeUnitPrice    int
 		paymentMethod, status string
 		amount                int
+		paymentDueAt          string
 	)
 	err := s.db.QueryRowContext(
 		ctx,
 		`SELECT r.id, r.reservation_no, r.status, r.customer_name, r.customer_email, r.customer_tel,
 		        sch.start_at, sch.end_at, m.title, scr.name, r.surcharge_unit_price, r.discount_amount,
-		        COALESCE(pm.name, ''), COALESCE(p.status, ''), COALESCE(p.amount, 0)
+		        COALESCE(pm.name, ''), COALESCE(p.status, ''), COALESCE(p.amount, 0), COALESCE(p.payment_due_at, '')
 		   FROM reservations AS r
 		   JOIN schedules AS sch ON sch.id = r.schedule_id
 		   JOIN movies AS m ON m.id = sch.movie_id
@@ -1117,6 +1120,7 @@ func (s *reservationStore) Lookup(ctx context.Context, req reservationLookupRequ
 		&paymentMethod,
 		&status,
 		&amount,
+		&paymentDueAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return reservationLookupResponse{}, errReservationNotFound
@@ -1132,6 +1136,7 @@ func (s *reservationStore) Lookup(ctx context.Context, req reservationLookupRequ
 		Method: paymentMethod,
 		Status: status,
 		Amount: amount,
+		DueAt:  paymentDueAt,
 	}
 
 	seats, err := s.reservationSeatCodes(ctx, reservationID)
@@ -1416,9 +1421,11 @@ func (s *reservationStore) Create(ctx context.Context, req reservationCreateRequ
 
 	status := "confirmed"
 	var seatHoldExpiresAt any = nil
+	paymentDueAt := ""
 	if req.PaymentMethod == "konbini" {
 		status = "pending"
-		seatHoldExpiresAt = nowTime.Add(reservationSeatHoldDuration).Format(time.RFC3339)
+		paymentDueAt = nowTime.Add(reservationSeatHoldDuration).Format(time.RFC3339)
+		seatHoldExpiresAt = paymentDueAt
 	}
 
 	reservationResult, err := tx.ExecContext(
@@ -1504,11 +1511,9 @@ func (s *reservationStore) Create(ctx context.Context, req reservationCreateRequ
 
 	paymentStatus := "paid"
 	var paidAt any = now
-	var paymentDueAt any = nil
 	if req.PaymentMethod == "konbini" {
 		paymentStatus = "unpaid"
 		paidAt = nil
-		paymentDueAt = seatHoldExpiresAt
 	}
 	_, err = tx.ExecContext(
 		ctx,
@@ -1520,7 +1525,7 @@ func (s *reservationStore) Create(ctx context.Context, req reservationCreateRequ
 		total,
 		paymentStatus,
 		paidAt,
-		paymentDueAt,
+		seatHoldExpiresAt,
 		now,
 		now,
 	)
@@ -1533,6 +1538,7 @@ func (s *reservationStore) Create(ctx context.Context, req reservationCreateRequ
 		ConfirmationNo: reservationNo,
 		Amount:         total,
 		Status:         status,
+		PaymentDueAt:   paymentDueAt,
 	}
 	if err := completeIdempotencyKeyTx(ctx, tx, idempotencyKey, requestFingerprint, reservationID, response); err != nil {
 		return reservationCreateResponse{}, err
@@ -1618,14 +1624,20 @@ func loadIdempotencyResponse(
 		reservationNo     sql.NullString
 		amount            sql.NullInt64
 		status            sql.NullString
+		paymentDueAt      string
 	)
 	err := queryer.QueryRowContext(
 		ctx,
-		`SELECT request_fingerprint, response_reservation_no, response_amount, response_status
+		`SELECT request_fingerprint, response_reservation_no, response_amount, response_status,
+		        COALESCE((SELECT p.payment_due_at
+		                    FROM payments AS p
+		                   WHERE p.reservation_id = reservation_idempotency_keys.reservation_id
+		                   ORDER BY p.id
+		                   LIMIT 1), '')
 		   FROM reservation_idempotency_keys
 		  WHERE idempotency_key = ?`,
 		idempotencyKey,
-	).Scan(&storedFingerprint, &reservationNo, &amount, &status)
+	).Scan(&storedFingerprint, &reservationNo, &amount, &status, &paymentDueAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return reservationCreateResponse{}, false, nil
 	}
@@ -1643,6 +1655,7 @@ func loadIdempotencyResponse(
 		ConfirmationNo: reservationNo.String,
 		Amount:         int(amount.Int64),
 		Status:         status.String,
+		PaymentDueAt:   paymentDueAt,
 		Replayed:       true,
 	}, true, nil
 }

@@ -470,6 +470,13 @@
   border-left: 1px solid var(--border);
 }
 
+.member-history-meta div.member-history-due {
+  grid-column: 1 / -1;
+  min-height: 0;
+  border-top: 1px solid var(--border);
+  border-left: 0;
+}
+
 .member-history-meta dt {
   color: var(--text3);
   font-size: 11px;
@@ -481,6 +488,10 @@
   font-weight: 600;
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+.member-history-due dd {
+  color: #f1d184;
 }
 
 .member-history-empty {

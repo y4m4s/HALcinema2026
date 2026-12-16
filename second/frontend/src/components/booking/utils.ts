@@ -32,6 +32,15 @@ export function formatYen(value) {
   return `${Number(value || 0).toLocaleString('ja-JP')}円`
 }
 
+// 支払期限（UTC の RFC3339）を日本時間で表示する。
+export function formatPaymentDue(value) {
+  const date = new Date(value)
+  if (!value || Number.isNaN(date.getTime())) return ''
+  return date.toLocaleString('ja-JP', {
+    timeZone: 'Asia/Tokyo', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  })
+}
+
 export function formatCardNumber(digits) {
   return String(digits || '').replace(/(.{4})(?=.)/g, '$1 ')
 }

@@ -1,5 +1,6 @@
 /* eslint-disable */
 // @ts-nocheck
+import { formatPaymentDue } from '../components/booking/utils'
 import {
   getAuthHeaders,
   getRequestErrorMessage,
@@ -611,6 +612,7 @@ export function runMember() {
           <div><dt>予約</dt><dd>${escapeHtml(statusLabel(item.status))}</dd></div>
           <div><dt>支払</dt><dd>${escapeHtml(paymentStatusLabel(item.paymentStatus))}</dd></div>
           <div><dt>合計</dt><dd>${formatYen(item.amount)}</dd></div>
+          ${item.status === 'pending' && item.paymentDueAt ? `<div class="member-history-due"><dt>支払期限</dt><dd>${escapeHtml(formatPaymentDue(item.paymentDueAt))}</dd></div>` : ''}
         </dl>
       </article>
     `

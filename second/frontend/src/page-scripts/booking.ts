@@ -156,6 +156,7 @@ export function runBooking() {
     paymentDetails: createPaymentDetailsState(),
     paymentErrors: {},
     confirmationNo: '',
+    unpaidReservation: null,
     confirmationCopied: false,
     confirmationCopyTimer: 0,
     dbReservedSeats: [],
@@ -515,7 +516,8 @@ export function runBooking() {
   function render() {
     if (disposed) return
     const stepChanged = renderedStep !== state.currentStep
-    document.title = `${FLOW_STEPS[state.currentStep].label} | 座席予約 | HAL シネマ`
+    const stepLabel = state.unpaidReservation && state.currentStep === getStepIndex('complete') ? 'お支払い待ち' : FLOW_STEPS[state.currentStep].label
+    document.title = `${stepLabel} | 座席予約 | HAL シネマ`
     if (stepChanged && renderedStep !== null) {
       renderStepTransition()
       return
@@ -646,7 +648,11 @@ export function runBooking() {
     }
     if (id === 'complete') {
       if (!state.confirmationNo) state.confirmationNo = createConfirmationNo()
-      stepRoot.innerHTML = CompleteStep({ confirmationNo: state.confirmationNo, copied: state.confirmationCopied })
+      stepRoot.innerHTML = CompleteStep({
+        confirmationNo: state.confirmationNo,
+        copied: state.confirmationCopied,
+        unpaid: state.unpaidReservation,
+      })
     }
   }
 
@@ -997,6 +1003,10 @@ export function runBooking() {
       })
 
       state.confirmationNo = result.confirmationNo || result.reservationId || createConfirmationNo()
+      // コンビニ払いは入金前の仮予約なので、完了画面で支払期限を案内する。
+      state.unpaidReservation = result.status === 'pending'
+        ? { dueAt: result.paymentDueAt, amount: result.amount, store: getPaymentSummary() }
+        : null
       clearCardSecrets()
       state.currentStep = getStepIndex('complete')
       state.maxStep = state.currentStep

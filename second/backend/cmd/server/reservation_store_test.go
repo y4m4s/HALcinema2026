@@ -509,6 +509,23 @@ func TestReservationStoreKonbiniHoldExpires(t *testing.T) {
 		t.Fatalf("seat_hold_expires_at = %q, want RFC3339: %v", holdExpiresAt, err)
 	}
 
+	// 支払期限は、購入直後の応答・再送時の応答・予約照会のすべてで同じ値を返す。
+	if result.PaymentDueAt != paymentDueAt {
+		t.Fatalf("Create() paymentDueAt = %q, want %q", result.PaymentDueAt, paymentDueAt)
+	}
+	replayed, err := store.Create(ctx, req, nil, "konbini-hold-0001")
+	if err != nil || !replayed.Replayed || replayed.PaymentDueAt != paymentDueAt {
+		t.Fatalf("Create() replay = %+v, %v, want paymentDueAt %q", replayed, err, paymentDueAt)
+	}
+	pendingLookup, err := store.Lookup(ctx, reservationLookupRequest{
+		ReservationID: result.ReservationID,
+		Email:         "hold@example.com",
+		Tel:           "09045678901",
+	})
+	if err != nil || pendingLookup.Status != "pending" || pendingLookup.Payment.DueAt != paymentDueAt {
+		t.Fatalf("Lookup() pending = %+v, %v, want dueAt %q", pendingLookup, err, paymentDueAt)
+	}
+
 	availability, err := store.Availability(ctx, req)
 	if err != nil {
 		t.Fatalf("Availability() held seat error = %v", err)
@@ -576,9 +593,50 @@ func TestReservationStoreKonbiniHoldExpires(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Create() after expired hold error = %v", err)
 	}
-	if secondResult.Status != "confirmed" {
-		t.Fatalf("Create() after expired hold status = %q, want confirmed", secondResult.Status)
+	if secondResult.Status != "confirmed" || secondResult.PaymentDueAt != "" {
+		t.Fatalf("Create() after expired hold = %+v, want confirmed without paymentDueAt", secondResult)
 	}
+}
+
+func TestMemberHistoryShowsKonbiniDeadline(t *testing.T) {
+	store, db := newTestReservationStore(t)
+	ctx := context.Background()
+	members := &memberStore{db: db}
+	member, _, err := members.Register(ctx, memberRegisterRequest{
+		Name: "期限テスト", NameKana: "きげんてすと", Email: "deadline@example.com", Tel: "09012345678", Password: "password123",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	created, err := store.Create(ctx, reservationCreateRequest{
+		MovieID: "1", Screen: "1", Start: "17:00", End: "19:26", Date: testShowDate,
+		Seats: []string{firstFreeSeat(t, db, testScheduleID(t, db))}, Tickets: map[string]int{"adult": 1}, PaymentMethod: "konbini",
+		Customer: reservationCustomer{Name: member.Name, NameKana: member.NameKana, Email: member.Email, Tel: member.Tel},
+	}, &member, "konbini-history-0001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertHistory := func(status, paymentStatus, dueAt string) {
+		t.Helper()
+		items, err := members.ReservationHistory(ctx, member.ID, "all")
+		if err != nil || len(items) != 1 {
+			t.Fatalf("history = %+v, %v", items, err)
+		}
+		if items[0].Status != status || items[0].PaymentStatus != paymentStatus || items[0].PaymentDueAt != dueAt {
+			t.Fatalf("history = %+v, want %s/%s/%s", items[0], status, paymentStatus, dueAt)
+		}
+	}
+	assertHistory("pending", "unpaid", created.PaymentDueAt)
+
+	// 失効処理がまだ動いていなくても、会員には期限切れと表示する。
+	past := time.Now().UTC().Add(-time.Minute).Format(time.RFC3339)
+	if _, err := db.Exec(`UPDATE reservations SET seat_hold_expires_at = ? WHERE reservation_no = ?`, past, created.ReservationID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`UPDATE payments SET payment_due_at = ? WHERE reservation_id = ?`, past, reservationIDByNo(t, db, created.ReservationID)); err != nil {
+		t.Fatal(err)
+	}
+	assertHistory("expired", "cancelled", past)
 }
 
 func TestReservationStoreCreateWithGroupCoupon(t *testing.T) {

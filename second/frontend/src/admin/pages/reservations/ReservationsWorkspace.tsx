@@ -46,6 +46,7 @@ export function ReservationsWorkspace() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [searchNo, setSearchNo] = useState('')
   const createKey = useRef('')
   const editorRef = useRef<HTMLElement>(null)
   const mapRef = useRef<HTMLElement>(null)
@@ -197,6 +198,29 @@ export function ReservationsWorkspace() {
     finally { setBusy(false) }
   }
 
+  async function handleSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    // 全角や小文字で入力された予約番号も受け付ける。
+    const no = searchNo.normalize('NFKC').trim().toUpperCase()
+    if (!/^R\d{10}$/.test(no)) {
+      // 前に表示した予約を残すと、別のお客様の予約を操作するおそれがある。
+      setSelectedNo(''); setSelected(null); setSeatCodes([]); setNotice('')
+      setError('予約番号は「R」と数字10桁で入力してください。'); return
+    }
+    editorTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const found = await getReservation(no)
+      const target = meta?.schedules.find((item) => item.id === found.scheduleId)
+      if (target) {
+        setSelectedDate(target.startAt.slice(0, 10)); setSelectedMovieId(target.movieId); setScheduleId(target.id)
+      }
+      setSearchNo(no); setSelectedNo(no); setSelected(found); setSeatCodes(found.seats)
+      refresh()
+    } catch (err) { setSelectedNo(''); setSelected(null); setSeatCodes([]); setError(message(err)) }
+    finally { setBusy(false) }
+  }
+
   const activeCount = scheduleSeats.filter((seat) => seat.active).length
   const reservedCount = scheduleSeats.filter((seat) => seat.reservationNo).length
 
@@ -207,6 +231,11 @@ export function ReservationsWorkspace() {
     {notice && <p className="admin-alert admin-alert--success" role="status">{notice}</p>}
     {!meta && loading && <div className="admin-card admin-state">読み込み中…</div>}
     {meta && <>
+      <form className="admin-card reservation-search" role="search" onSubmit={handleSearch}>
+        <label>予約番号<input value={searchNo} maxLength={20} autoComplete="off" placeholder="R0000000000" disabled={busy || editingReservation}
+          onChange={(event) => setSearchNo(event.target.value)} /></label>
+        <button className="admin-btn admin-btn--primary" type="submit" disabled={busy || editingReservation}>検索</button>
+      </form>
       <section className="admin-card reservation-showing-controls" aria-label="上映回を選択">
         <ReservationDatePicker value={selectedDate} counts={scheduleCounts} disabled={!schedule || busy || editingReservation} onChange={chooseDate} />
         <label>作品<select value={selectedMovieId} disabled={!dayMovies.length || busy || editingReservation} onChange={(event) => chooseMovie(event.target.value)}>
