@@ -82,6 +82,7 @@ type memberResponse struct {
 }
 
 type memberReservationHistoryItem struct {
+	TicketState   string `json:"ticketState"`
 	ReservationID string `json:"reservationId"`
 	Status        string `json:"status"`
 	ReservedAt    string `json:"reservedAt"`
@@ -94,6 +95,7 @@ type memberReservationHistoryItem struct {
 	PaymentMethod string `json:"paymentMethod"`
 	PaymentStatus string `json:"paymentStatus"`
 	Amount        int    `json:"amount"`
+	PaymentDueAt  string `json:"paymentDueAt,omitempty"`
 }
 
 type memberRecord struct {
@@ -370,7 +372,9 @@ func (s *memberStore) Logout(ctx context.Context, token string) error {
 
 func (s *memberStore) ReservationHistory(ctx context.Context, memberID int64, period string) ([]memberReservationHistoryItem, error) {
 	where := `WHERE r.member_id = ?`
-	args := []any{memberID}
+	// 期限切れの状態更新は次の予約処理などで行われるため、更新前でも期限切れとして返す。
+	now := time.Now().UTC().Format(time.RFC3339)
+	args := []any{now, now, memberID}
 
 	if since := reservationHistorySince(period); since != "" {
 		where += ` AND r.created_at >= ?`
@@ -379,7 +383,7 @@ func (s *memberStore) ReservationHistory(ctx context.Context, memberID int64, pe
 
 	query := fmt.Sprintf(
 		`SELECT r.reservation_no,
-		        r.status,
+		        CASE WHEN r.status = 'pending' AND r.seat_hold_expires_at <= ? THEN 'expired' ELSE r.status END, `+ticketStateSQL+`,
 		        r.created_at,
 		        m.title,
 		        sch.start_at,
@@ -397,8 +401,9 @@ func (s *memberStore) ReservationHistory(ctx context.Context, memberID int64, pe
 		            )
 		        ), ''),
 		        COALESCE(pm.name, ''),
-		        COALESCE(p.status, ''),
-		        COALESCE(p.amount, 0)
+		        CASE WHEN r.status = 'pending' AND r.seat_hold_expires_at <= ? THEN 'cancelled' ELSE COALESCE(p.status, '') END,
+		        COALESCE(p.amount, 0),
+		        COALESCE(p.payment_due_at, '')
 		   FROM reservations AS r
 		   JOIN schedules AS sch ON sch.id = r.schedule_id
 		   JOIN movies AS m ON m.id = sch.movie_id
@@ -423,7 +428,7 @@ func (s *memberStore) ReservationHistory(ctx context.Context, memberID int64, pe
 		var startAt, endAt string
 		if err := rows.Scan(
 			&item.ReservationID,
-			&item.Status,
+			&item.Status, &item.TicketState,
 			&item.ReservedAt,
 			&item.MovieTitle,
 			&startAt,
@@ -433,6 +438,7 @@ func (s *memberStore) ReservationHistory(ctx context.Context, memberID int64, pe
 			&item.PaymentMethod,
 			&item.PaymentStatus,
 			&item.Amount,
+			&item.PaymentDueAt,
 		); err != nil {
 			return nil, err
 		}

@@ -7,10 +7,10 @@ export function AccountStep({ state, stepNo, canProceed, isFirstStep, canLogin }
   const isRegisterMode = state.account === 'join'
 
   return `
-    <section class="booking-step-panel booking-step-constrained">
+    <section class="booking-step-panel booking-step-constrained${isMember ? ' booking-member-step' : ''}">
       <div class="booking-panel-head">
         <span>STEP ${escapeHtml(stepNo)}</span>
-        <h2>購入方法を選択してください</h2>
+        <h2>${isMember ? '購入者情報をご確認ください' : '購入方法を選択してください'}</h2>
       </div>
       <div class="booking-step-body">
         <div class="account-panels">
@@ -68,16 +68,16 @@ function renderMemberPanel(state) {
         <h3>ログイン中</h3>
       </div>
       <p class="account-lead">${escapeHtml(member.name)} 様の会員情報で購入します。</p>
-      <div class="account-member-card">
+      <dl class="account-member-card">
         <div>
-          <span>会員ID</span>
-          <strong>${escapeHtml(member.id)}</strong>
+          <dt>会員ID</dt>
+          <dd>${escapeHtml(member.id)}</dd>
         </div>
         <div>
-          <span>メール</span>
-          <strong>${escapeHtml(member.email)}</strong>
+          <dt>メールアドレス</dt>
+          <dd>${escapeHtml(member.email)}</dd>
         </div>
-      </div>
+      </dl>
       <div class="account-panel-actions">
         <button class="btn-ghost" type="button" data-action="logout-member">ログアウト</button>
         <button class="btn-primary" type="button" data-action="next">支払方法へ</button>

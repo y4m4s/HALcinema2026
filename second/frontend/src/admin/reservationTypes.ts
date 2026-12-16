@@ -21,6 +21,7 @@ export type AdminSeat = {
 export type AdminReservation = {
   reservationNo: string
   scheduleId: number
+  seatLocked?: boolean
   status: ReservationStatus
   customer: { name: string; nameKana: string; email: string; tel: string }
   movieTitle: string

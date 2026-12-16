@@ -8,6 +8,8 @@ export type AdminRoute =
   | { name: 'scheduleEdit'; scheduleId: string }
   | { name: 'sales' }
   | { name: 'reservations' }
+  | { name: 'tickets' }
+  | { name: 'admissions' }
   | { name: 'notFound' }
 
 export function isAdminPath(pathname: string) {
@@ -27,5 +29,7 @@ export function matchAdminRoute(pathname: string): AdminRoute {
   if (scheduleEdit) return { name: 'scheduleEdit', scheduleId: scheduleEdit[1] }
   if (path === '/admin/sales') return { name: 'sales' }
   if (path === '/admin/reservations') return { name: 'reservations' }
+  if (path === '/admin/admissions') return { name: 'admissions' }
+  if (path === '/admin/tickets') return { name: 'tickets' }
   return { name: 'notFound' }
 }

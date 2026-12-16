@@ -82,6 +82,7 @@ func main() {
 		api.GET("/catalog", catalogHandler(movieStore, reservationStore))
 		registerMemberRoutes(api, memberStore)
 		registerReservationRoutes(api, reservationStore, memberStore)
+		registerTicketRoutes(api, reservationStore, memberStore)
 		registerAdminRoutes(api, auth, reservationStore, movieStore, posters, salesStore, schedules)
 	}
 
@@ -111,6 +112,8 @@ func registerAdminRoutes(api *gin.RouterGroup, auth *adminAuth, reservations *re
 	registerMovieAdminRoutes(admin, movies, posters)
 	registerSalesAdminRoutes(admin, sales)
 	registerScheduleAdminRoutes(admin, schedules)
+	registerTicketAdminRoutes(admin, reservations)
+	registerAdmissionRoutes(admin, reservations)
 }
 
 func serveFrontend(c *gin.Context, frontendDist string) {

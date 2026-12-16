@@ -24,7 +24,7 @@ export const reservationPage: PageDefinition = {
       </div>
     </section>
 
-    <section class="reservation-shell" aria-label="予約確認フォーム">
+    <section class="reservation-shell" aria-label="予約確認">
       <div class="reservation-panel">
         <div class="booking-panel-head">
           <span>LOOKUP</span>
@@ -46,7 +46,8 @@ export const reservationPage: PageDefinition = {
           <button class="btn-primary" type="submit">予約を確認する</button>
         </form>
         <p class="reservation-help">購入時に入力したメールアドレスと電話番号が一致した場合のみ、予約内容を表示します。</p>
-        <p class="reservation-help">会員の方は<a class="reservation-help-link" href="member.html?tab=history">こちら</a>から予約内容を確認できます。</p>
+        <button class="btn-ghost" type="button" data-member-list hidden>会員の予約一覧に戻る</button>
+        <p class="reservation-help" data-member-login>会員の方は<a class="reservation-help-link" href="member.html?tab=history">こちら</a>から予約内容を確認できます。</p>
       </div>
       <div class="reservation-result" id="reservation-result" aria-live="polite"></div>
     </section>

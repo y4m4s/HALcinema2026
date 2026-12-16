@@ -16,6 +16,11 @@ DROP TABLE IF EXISTS member_sessions;
 DROP TABLE IF EXISTS admin_sessions;
 DROP TABLE IF EXISTS admin_audit_log;
 DROP TABLE IF EXISTS admin_users;
+DROP TABLE IF EXISTS ticket_seat_sources;
+DROP TABLE IF EXISTS admission_history;
+DROP TABLE IF EXISTS ticket_admissions;
+DROP TABLE IF EXISTS ticket_voids;
+DROP TABLE IF EXISTS ticket_issues;
 DROP TABLE IF EXISTS reservation_idempotency_keys;
 DROP TABLE IF EXISTS payments;
 DROP TABLE IF EXISTS reservation_seat_history;
@@ -365,6 +370,63 @@ CREATE TABLE payments (
     created_at         TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
     updated_at         TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
+
+-- ============================================================
+-- ticket_issues: チケット発券履歴（四次開発 チケット発券システム）
+-- 有効(active)な発券は予約ごとに1件。再発券・取消で以前の発券は voided になる。
+-- QRコードの値は HALCINEMA-TICKET:<issue_no>:<座席別トークン>。
+-- ============================================================
+CREATE TABLE ticket_issues (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    issue_no       TEXT    GENERATED ALWAYS AS ('T' || printf('%010d', id)) STORED UNIQUE,
+    reservation_id INTEGER NOT NULL REFERENCES reservations(id) ON DELETE CASCADE,
+    issue_type     TEXT    NOT NULL CHECK (issue_type IN ('issue', 'reissue')),
+    channel        TEXT    NOT NULL CHECK (channel IN ('member', 'guest', 'admin')),
+    admin_id       INTEGER,
+    reason         TEXT    NOT NULL DEFAULT '',
+    qr_token       TEXT    NOT NULL UNIQUE,
+    status         TEXT    NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'voided')),
+    issued_at      TEXT    NOT NULL,
+    voided_at      TEXT
+);
+CREATE TABLE IF NOT EXISTS ticket_seat_sources (
+    issue_id INTEGER NOT NULL REFERENCES ticket_issues(id) ON DELETE CASCADE,
+    seat_code TEXT NOT NULL,
+    source_id INTEGER NOT NULL REFERENCES ticket_issues(id) ON DELETE CASCADE,
+    PRIMARY KEY(issue_id,seat_code)
+);
+CREATE TABLE IF NOT EXISTS ticket_admissions (
+    reservation_id INTEGER NOT NULL REFERENCES reservations(id) ON DELETE CASCADE,
+    seat_code TEXT NOT NULL,
+    issue_no TEXT NOT NULL,
+    admin_id INTEGER NOT NULL,
+    admitted_at TEXT NOT NULL,
+    PRIMARY KEY(reservation_id,seat_code)
+);
+CREATE TABLE IF NOT EXISTS admission_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    reservation_id INTEGER NOT NULL REFERENCES reservations(id) ON DELETE RESTRICT,
+    seat_code TEXT NOT NULL,
+    issue_no TEXT NOT NULL,
+    admin_id INTEGER NOT NULL,
+    admitted_at TEXT NOT NULL,
+    corrected_at TEXT,
+    corrected_by INTEGER,
+    reason TEXT NOT NULL DEFAULT ''
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_current_admission ON admission_history(reservation_id,seat_code) WHERE corrected_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_admission_reservation ON admission_history(reservation_id);
+CREATE TRIGGER IF NOT EXISTS log_ticket_admission AFTER INSERT ON ticket_admissions BEGIN
+    INSERT INTO admission_history(reservation_id,seat_code,issue_no,admin_id,admitted_at)
+    VALUES(NEW.reservation_id,NEW.seat_code,NEW.issue_no,NEW.admin_id,NEW.admitted_at);
+END;
+CREATE TABLE IF NOT EXISTS ticket_voids (
+    issue_id INTEGER PRIMARY KEY REFERENCES ticket_issues(id) ON DELETE CASCADE,
+    admin_id INTEGER NOT NULL,
+    reason TEXT NOT NULL
+);
+CREATE UNIQUE INDEX idx_ticket_issues_active ON ticket_issues(reservation_id) WHERE status = 'active';
+CREATE INDEX idx_ticket_issues_reservation ON ticket_issues(reservation_id, issued_at);
 
 -- ============================================================
 -- reservation_idempotency_keys: 予約作成APIの冪等性管理
