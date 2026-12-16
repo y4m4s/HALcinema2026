@@ -132,6 +132,7 @@ type reservationLookupRequest struct {
 }
 
 type reservationLookupResponse struct {
+	TicketState   string                     `json:"ticketState"`
 	ReservationID string                     `json:"reservationId"`
 	Status        string                     `json:"status"`
 	MovieTitle    string                     `json:"movieTitle"`
@@ -1092,7 +1093,7 @@ func (s *reservationStore) lookupReservation(ctx context.Context, req reservatio
 	)
 	err := s.db.QueryRowContext(
 		ctx,
-		`SELECT r.id, r.reservation_no, r.status, r.customer_name, r.customer_email, r.customer_tel,
+		`SELECT r.id, r.reservation_no, r.status, `+ticketStateSQL+`, r.customer_name, r.customer_email, r.customer_tel,
 		        sch.start_at, sch.end_at, m.title, scr.name, r.surcharge_unit_price, r.discount_amount,
 		        COALESCE(pm.name, ''), COALESCE(p.status, ''), COALESCE(p.amount, 0)
 		   FROM reservations AS r
@@ -1113,7 +1114,7 @@ func (s *reservationStore) lookupReservation(ctx context.Context, req reservatio
 	).Scan(
 		&reservationID,
 		&response.ReservationID,
-		&response.Status,
+		&response.Status, &response.TicketState,
 		&response.Customer.Name,
 		&response.Customer.Email,
 		&response.Customer.Tel,

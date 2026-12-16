@@ -105,7 +105,7 @@ func registerTicketAdminRoutes(admin *gin.RouterGroup, reservations *reservation
 				adminID = value.ID
 			}
 		}
-		view, err := reservations.AdminIssueTicket(c.Request.Context(), c.Param("no"), adminID, req.Reason)
+		view, err := reservations.AdminIssueTicket(c.Request.Context(), c.Param("no"), adminID, req)
 		if err != nil {
 			writeTicketError(c, err)
 			return
@@ -134,6 +134,8 @@ func registerTicketAdminRoutes(admin *gin.RouterGroup, reservations *reservation
 
 func writeTicketError(c *gin.Context, err error) {
 	switch {
+	case errors.Is(err, errTicketChanged):
+		writeAPIError(c, 409, "発券状態が変わりました。最新の情報を確認してください。")
 	case errors.Is(err, errTicketNotIssuable):
 		writeAPIError(c, http.StatusConflict, "この予約はチケットを発券できません。予約状態を確認してください。")
 	case errors.Is(err, errTicketVoided):

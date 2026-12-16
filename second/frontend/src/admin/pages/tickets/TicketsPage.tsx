@@ -7,7 +7,7 @@ import {
   type AdminTicketListItem, type TicketStatusFilter, type TicketVerifyResult,
 } from '../../api/tickets'
 import {
-  downloadTicketPdf, formatTicketDate, ticketLinesLabel, ticketQRDataURL, type TicketData,
+  checkTicketVersion, downloadTicketPdf, formatTicketDate, ticketLinesLabel, ticketQRDataURL, type TicketData,
 } from '../../../ticket/ticketPdf'
 import './tickets.css'
 
@@ -47,6 +47,7 @@ export function TicketsPage() {
   const [detailError, setDetailError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [targets, setTargets] = useState<string[]>([])
   const [reason, setReason] = useState('')
   const [qrImage, setQrImage] = useState({ payload: '', url: '' })
 
@@ -110,6 +111,7 @@ export function TicketsPage() {
       return
     }
     setSeat('')
+    setTargets([])
     setSelectedNo(no)
     setTicket(null)
     setDetailError('')
@@ -127,17 +129,20 @@ export function TicketsPage() {
       updated = await action()
     } catch (error) {
       setDetailError(errorMessage(error))
+      setDetailReload(n => n + 1)
+      setTargets([])
       setBusy(false)
       return
     }
     // 発券はこの時点でサーバーに確定している。PDFの失敗とは分けて伝える。
+    setTargets([])
     setTicket(updated)
     setReason('')
     setNotice(message)
     setListReload((n) => n + 1)
     if (printAfter && updated.issue) {
       try {
-        await downloadTicketPdf(updated)
+        await downloadTicketPdf(targets.length ? { ...updated, seats: targets } : updated)
         setNotice(`${message}PDFを出力しました。`)
       } catch (error) {
         setDetailError(`発券は完了しています。PDFの出力に失敗したので「PDFを再出力」を押してください。（${errorMessage(error)}）`)
@@ -146,12 +151,20 @@ export function TicketsPage() {
     setBusy(false)
   }
 
+  const issuedSeats = (number: string) => ticket?.seats.filter(code =>
+    ticket.seatIssues?.[code] === number && ticket.seatQR?.[code]
+  ).join('・')
+
   const onIssue = (event: FormEvent) => {
     event.preventDefault()
     if (!ticket) return
     const reissue = hasHistory
     if (reissue && !reason.trim()) { setDetailError('再発券の理由を入力してください。'); return }
-    void runAction(() => issueTicket(ticket.reservationNo, reason.trim()), reissue ? '再発券しました。以前のQRコードは無効になりました。' : '発券しました。', true)
+    if (ticket.issue && !targets.length) { setDetailError('再発券する座席を選択してください。'); return }
+    const expected = ticket.history?.[0]?.issueNo ?? ''
+    const seats = ticket.issue ? targets : []
+    void runAction(() => issueTicket(ticket.reservationNo, reason.trim(), expected, seats),
+      seats.length ? `${seats.join('・')} を再発券しました。対象席の旧QRは無効です。` : '発券しました。', true)
   }
 
   const onPrint = async () => {
@@ -159,7 +172,11 @@ export function TicketsPage() {
     setBusy(true)
     setDetailError('')
     try {
-      await downloadTicketPdf(ticket)
+      const latest = await getTicket(ticket.reservationNo)
+      setTicket(latest)
+      setTargets([])
+      checkTicketVersion(ticket, latest)
+      await downloadTicketPdf(latest)
       setNotice('PDFを出力しました。')
     } catch (error) {
       setDetailError(errorMessage(error))
@@ -256,7 +273,7 @@ export function TicketsPage() {
             <>
               <div className="ticket-admin__summary">
                 <div className="ticket-admin__qr">
-                  {qr ? <img src={qr} alt={`${ticket.reservationNo} の入場用QRコード`} /> : <span>未発券</span>}
+                  {qr ? <img src={qr} alt={`${ticket.reservationNo} の入場用QRコード`} /> : <span>{ticket.admitted?.[selectedSeat] ? '入場済み' : ticket.issue ? 'QR表示不可' : '未発券'}</span>}
                 </div>
                 <dl className="ticket-admin__info">
                   <div><dt>予約番号</dt><dd className="mono">{ticket.reservationNo}</dd></div>
@@ -268,12 +285,22 @@ export function TicketsPage() {
                   </select> : ticket.seats.join(' / ')}</dd></div>
                   <div><dt>券種</dt><dd>{ticketLinesLabel(ticket.tickets)}</dd></div>
                   <div><dt>お客様</dt><dd>{ticket.customerName} 様</dd></div>
-                  <div><dt>有効な発券</dt><dd className="mono">{ticket.issue ? `${ticket.issue.issueNo}（${formatJstDateTime(ticket.issue.issuedAt)}）` : 'なし'}</dd></div>
+                  <div><dt>選択席の発券</dt><dd className="mono">{ticket.issue ? `${ticket.seatIssues[selectedSeat]}（${formatJstDateTime(ticket.seatIssuedAt[selectedSeat])}）` : 'なし'}</dd></div>
                 </dl>
               </div>
 
               {ticket.issuable ? (
                 <form className="ticket-admin__actions" onSubmit={onIssue}>
+                  {ticket.issue && <fieldset className="ticket-seat-targets" disabled={busy}>
+                    <legend>再発券する座席を選択</legend>
+                    {ticket.seats.map(code => <label key={code}>
+                      <input type="checkbox" disabled={Boolean(ticket.admitted?.[code])}
+                        checked={!ticket.admitted?.[code] && targets.includes(code)}
+                        onChange={e => setTargets(e.target.checked ? [...targets, code] : targets.filter(s => s !== code))} />
+                      {code} ／ {ticket.seatTypes[code]} {ticket.admitted?.[code] ? '（入場済み）' : ''}
+                    </label>)}
+                    <small>選択した座席だけ旧QRが無効になります。発券取消は予約全体が対象です。</small>
+                  </fieldset>}
                   {hasHistory && (
                     <label className="admin-field">
                       <span className="admin-field__label">再発券の理由（必須）</span>
@@ -301,8 +328,8 @@ export function TicketsPage() {
                         <td>{issue.issueType === 'reissue' ? '再発券' : '発券'}</td>
                         <td>{CHANNEL_LABELS[issue.channel] ?? issue.channel}{issue.issuedBy ? `（${issue.issuedBy}）` : ''}</td>
                         <td>{formatJstDateTime(issue.issuedAt)}</td>
-                        <td>{issue.status === 'active' ? '有効' : '無効'}</td>
-                        <td>{issue.reason || '―'}{issue.voidedAt && <div>取消 {formatJstDateTime(issue.voidedAt)} {issue.voidedBy} {issue.voidReason}</div>}</td>
+                        <td>{issuedSeats(issue.issueNo) ? `有効（${issuedSeats(issue.issueNo)}）` : '有効席なし'}</td>
+                        <td>{issue.reason || '―'}{issue.voidedAt && <div>{issue.voidedBy ? '取消' : '更新'} {formatJstDateTime(issue.voidedAt)} {issue.voidedBy} {issue.voidReason}</div>}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -312,7 +339,7 @@ export function TicketsPage() {
           )}
         </section>
 
-        <TicketVerifyCard onAdmit={() => { setListReload(n => n + 1); setDetailReload(n => n + 1) }} />
+        <TicketVerifyCard onAdmit={() => { setListReload(n => n + 1); setDetailReload(n => n + 1); setTargets([]) }} />
       </div>
     </AdminLayout>
   )
@@ -361,7 +388,7 @@ function TicketVerifyCard({ onAdmit }: { onAdmit: () => void }) {
   return (
     <section className="admin-card ticket-admin__verify"  aria-labelledby="ticket-verify-title">
       <h2 id="ticket-verify-title" className="ticket-admin__heading">QRコード照合</h2>
-      <p className="ticket-admin__hint">QRコードリーダーで読み取った値を入力すると、有効なチケットか確認できます。</p>
+      <p className="ticket-admin__hint">入場は上映開始15分前から上映終了までです。照合後、座席と券種を確認して入場を確定してください。</p>
       <form className="ticket-admin__verify-form" onSubmit={onSubmit}>
         <input className="admin-input admin-input--mono" value={payload} maxLength={120} placeholder="HALCINEMA-TICKET:T0000000001:..." readOnly={busy} onChange={(event) => { setPayload(event.target.value); setResult(null); setError('') }} />
         <button type="submit" className="admin-btn admin-btn--primary" disabled={busy || !payload.trim()}>照合する</button>
@@ -372,7 +399,11 @@ function TicketVerifyCard({ onAdmit }: { onAdmit: () => void }) {
           {result.valid && !done && <button type="button" className="admin-btn admin-btn--primary" disabled={busy}
             onClick={() => void confirmEntry()}>{result.seat} の入場を確定</button>}
           <strong>{result.valid ? '✓ ' : '✕ '}{result.message}</strong>
-          {result.ticket && <span>{result.ticket.reservationNo} / {result.ticket.movieTitle} / {formatTicketDate(result.ticket.date)} {result.ticket.start} / 座席 {result.seat || result.ticket.seats.join(' ')}</span>}
+          {result.ticket && <span>{result.ticket.reservationNo} / {result.ticket.movieTitle} / {formatTicketDate(result.ticket.date)} {result.ticket.start} / {result.ticket.screen} / 座席 {result.seat || result.ticket.seats.join(' ')}</span>}
+          {result.ticket && result.seat && <span>
+            券種 {result.ticket.seatTypes[result.seat]} ／ {result.ticket.paymentStatus === 'paid' ? '支払済み' : '支払状況を確認してください'}
+            {' ／ '}入場済み {Object.keys(result.ticket.admitted ?? {}).length} / {result.ticket.seats.length}席
+          </span>}
         </div>
       )}
     </section>

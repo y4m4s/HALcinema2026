@@ -16,6 +16,7 @@ DROP TABLE IF EXISTS member_sessions;
 DROP TABLE IF EXISTS admin_sessions;
 DROP TABLE IF EXISTS admin_audit_log;
 DROP TABLE IF EXISTS admin_users;
+DROP TABLE IF EXISTS ticket_seat_sources;
 DROP TABLE IF EXISTS ticket_admissions;
 DROP TABLE IF EXISTS ticket_voids;
 DROP TABLE IF EXISTS ticket_issues;
@@ -386,6 +387,12 @@ CREATE TABLE ticket_issues (
     status         TEXT    NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'voided')),
     issued_at      TEXT    NOT NULL,
     voided_at      TEXT
+);
+CREATE TABLE IF NOT EXISTS ticket_seat_sources (
+    issue_id INTEGER NOT NULL REFERENCES ticket_issues(id) ON DELETE CASCADE,
+    seat_code TEXT NOT NULL,
+    source_id INTEGER NOT NULL REFERENCES ticket_issues(id) ON DELETE CASCADE,
+    PRIMARY KEY(issue_id,seat_code)
 );
 CREATE TABLE IF NOT EXISTS ticket_admissions (
     reservation_id INTEGER NOT NULL REFERENCES reservations(id) ON DELETE CASCADE,

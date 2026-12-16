@@ -10,7 +10,7 @@ import {
   writeMemberSession,
 } from './member-session'
 import { closeTicketDialogs, openTicketDialog } from '../ticket/ticketModal'
-import { downloadTicketPdf } from '../ticket/ticketPdf'
+import { downloadTicketPdf, ticketNotice } from '../ticket/ticketPdf'
 
 const INPUT_LIMITS = {
   name: 40,
@@ -372,13 +372,14 @@ export function runMember() {
     state.ticket = { loadingNo: reservationNo, errorNo: '', error: '' }
     render()
     try {
-      const ticket = await requestMemberJSON(`/api/members/reservations/${encodeURIComponent(reservationNo)}/ticket`, {
+      const refresh = () => requestMemberJSON(`/api/members/reservations/${encodeURIComponent(reservationNo)}/ticket`, {
         method: 'POST',
         headers: getAuthHeaders(token),
       })
+      const ticket = await refresh()
       if (!isCurrent()) return
       if (action === 'pdf') await downloadTicketPdf(ticket, isCurrent)
-      else await openTicketDialog(ticket, isCurrent)
+      else await openTicketDialog(ticket, isCurrent, refresh)
       if (!isCurrent()) return
       state.ticket = { loadingNo: '', errorNo: '', error: '' }
     } catch (error) {
@@ -664,6 +665,8 @@ export function runMember() {
   }
 
   function renderTicketActions(item) {
+    const notice = ticketNotice(item)
+    if (notice) return `<p class="member-history-ticket">${escapeHtml(notice)}</p>`
     if (item.status !== 'confirmed' && item.status !== 'used') return ''
     const no = escapeAttr(item.reservationId || '')
     const loading = state.ticket.loadingNo === item.reservationId

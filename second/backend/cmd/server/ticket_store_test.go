@@ -14,11 +14,16 @@ func createTicketTestReservation(t *testing.T, store *reservationStore, key stri
 	return createSeatReservation(t, store, key, 1)
 }
 func createSeatReservation(t *testing.T, store *reservationStore, key string, count int) reservationLookupRequest {
-	store.bookingNow = func() time.Time { return time.Date(2026, 5, 15, 7, 0, 0, 0, time.UTC) }
+	return createTicketWithTypes(t, store, key, count, map[string]int{"adult": count})
+}
+
+func createTicketWithTypes(t *testing.T, store *reservationStore, key string, count int, types map[string]int) reservationLookupRequest {
+	t.Helper()
+	store.bookingNow = func() time.Time { return time.Date(2026, 5, 15, 7, 45, 0, 0, time.UTC) }
 	db := store.db
 	req := reservationCreateRequest{
 		MovieID: "1", Screen: "1", Start: "17:00", End: "19:26", Date: testShowDate,
-		Seats: firstFreeSeats(t, db, testScheduleID(t, db), count), Tickets: map[string]int{"adult": count}, PaymentMethod: "credit",
+		Seats: firstFreeSeats(t, db, testScheduleID(t, db), count), Tickets: types, PaymentMethod: "credit",
 		Customer: reservationCustomer{Name: "発券テスト", NameKana: "はっけんてすと", Email: "ticket@example.com", Tel: "09011112222"},
 	}
 	created, err := store.Create(context.Background(), req, nil, key)
@@ -53,10 +58,10 @@ func TestTicketIssueReissueAndVerify(t *testing.T) {
 	}
 
 	var validation validationError
-	if _, err := store.AdminIssueTicket(ctx, lookup.ReservationID, 0, ""); !errors.As(err, &validation) {
+	if _, err := store.AdminIssueTicket(ctx, lookup.ReservationID, 0, ticketIssueRequest{}); !errors.As(err, &validation) {
 		t.Fatalf("reissue without reason must be rejected: %v", err)
 	}
-	reissued, err := store.AdminIssueTicket(ctx, lookup.ReservationID, 0, "紛失のため")
+	reissued, err := store.AdminIssueTicket(ctx, lookup.ReservationID, 0, ticketIssueRequest{Reason: "紛失のため", ExpectedIssueNo: first.Issue.IssueNo, Seats: first.Seats})
 	if err != nil || reissued.Issue == nil || reissued.Issue.IssueType != "reissue" || len(reissued.History) != 2 {
 		t.Fatalf("reissue: %+v, %v", reissued, err)
 	}
@@ -100,10 +105,10 @@ func TestTicketIssueReissueAndVerify(t *testing.T) {
 	if _, err := store.GuestTicket(ctx, lookup); !errors.Is(err, errTicketVoided) {
 		t.Fatalf("customer must not revive a voided ticket: %v", err)
 	}
-	if _, err := store.AdminIssueTicket(ctx, lookup.ReservationID, 0, ""); !errors.As(err, &validation) {
+	if _, err := store.AdminIssueTicket(ctx, lookup.ReservationID, 0, ticketIssueRequest{}); !errors.As(err, &validation) {
 		t.Fatalf("reissue after void without reason must be rejected: %v", err)
 	}
-	afterVoid, err := store.AdminIssueTicket(ctx, lookup.ReservationID, 0, "取消後の再発券")
+	afterVoid, err := store.AdminIssueTicket(ctx, lookup.ReservationID, 0, ticketIssueRequest{Reason: "取消後の再発券", ExpectedIssueNo: reissued.Issue.IssueNo})
 	if err != nil || afterVoid.Issue == nil || afterVoid.Issue.IssueType != "reissue" {
 		t.Fatalf("reissue after void: %+v, %v", afterVoid.Issue, err)
 	}
@@ -128,7 +133,7 @@ func TestTicketIssueRejectsCancelledReservationInsideTransaction(t *testing.T) {
 	if _, err := db.Exec(`UPDATE reservations SET status = 'cancelled' WHERE id = ?`, id); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.issueTicket(ctx, id, ticketChannelGuest, 0, "", false); !errors.Is(err, errTicketNotIssuable) {
+	if _, err := store.issueTicket(ctx, id, ticketChannelGuest, 0, nil); !errors.Is(err, errTicketNotIssuable) {
 		t.Fatalf("issue for cancelled reservation = %v", err)
 	}
 	var count int
@@ -176,19 +181,23 @@ func TestTicketSeatAdmission(t *testing.T) {
 			t.Fatalf("admit %+v %v", r, err)
 		}
 	}
-	admit(a, true)
+	if r, err := s.AdmitTicket(ctx, a, 1); err != nil || !r.Valid || !r.Ticket.Admitted[v.Seats[0]] || r.Ticket.Status != "confirmed" {
+		t.Fatalf("first entry: %+v %v", r, err)
+	}
 	admit(a, false)
 	check(b, true)
 	if err := s.adminCancelReservation(ctx, req.ReservationID); err == nil {
 		t.Fatal("cancel after admission")
 	}
-	next, err := s.AdminIssueTicket(ctx, req.ReservationID, 1, "紛失")
+	next, err := s.AdminIssueTicket(ctx, req.ReservationID, 1, ticketIssueRequest{Reason: "紛失", ExpectedIssueNo: v.Issue.IssueNo, Seats: v.Seats[1:]})
 	if err != nil {
 		t.Fatal(err)
 	}
 	check(b, false)
-	check(next.SeatQR[v.Seats[0]], false)
-	admit(next.SeatQR[v.Seats[1]], true)
+	check(a, false)
+	if r, err := s.AdmitTicket(ctx, next.SeatQR[v.Seats[1]], 1); err != nil || !r.Valid || r.Ticket.Status != "used" || len(r.Ticket.Admitted) != 2 {
+		t.Fatalf("last entry: %+v %v", r, err)
+	}
 	final, err := s.AdminTicket(ctx, req.ReservationID)
 	if err != nil || final.Status != "used" {
 		t.Fatalf("status %s %v", final.Status, err)
@@ -211,5 +220,54 @@ func TestTicketPages(t *testing.T) {
 	empty, err := s.AdminTickets(ctx, "ページ試験", "none", "2026-05-16", 1)
 	if err != nil || empty.Total != 0 {
 		t.Fatal("date filter", err)
+	}
+}
+
+func TestTicketSelectiveReissue(t *testing.T) {
+	s, _ := newTestReservationStore(t)
+	ctx := context.Background()
+	r := createTicketWithTypes(t, s, "ticket-select-00004", 3, map[string]int{"adult": 2, "student": 1})
+	initial, err := s.GuestTicket(ctx, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b, c := initial.Seats[0], initial.Seats[1], initial.Seats[2]
+	if initial.SeatTypes[a] == initial.SeatTypes[b] && initial.SeatTypes[b] == initial.SeatTypes[c] {
+		t.Fatal("mixed ticket types lost")
+	}
+	req := ticketIssueRequest{Reason: "紛失", ExpectedIssueNo: initial.Issue.IssueNo, Seats: []string{b}}
+	next, err := s.AdminIssueTicket(ctx, r.ReservationID, 1, req)
+	if err != nil || next.SeatQR[a] != initial.SeatQR[a] || next.SeatQR[b] == initial.SeatQR[b] || next.SeatTypes[a] == "" {
+		t.Fatalf("seat change: %v", err)
+	}
+	if _, err = s.AdminIssueTicket(ctx, r.ReservationID, 2, req); !errors.Is(err, errTicketChanged) {
+		t.Fatal("stale reissue", err)
+	}
+	req.ExpectedIssueNo = next.Issue.IssueNo
+	req.Seats = []string{c}
+	latest, err := s.AdminIssueTicket(ctx, r.ReservationID, 2, req)
+	if err != nil || latest.SeatQR[a] != initial.SeatQR[a] || latest.SeatQR[b] != next.SeatQR[b] || !latest.SeatReissued[b] || latest.SeatReissued[a] {
+		t.Fatal("carry", err)
+	}
+	if old, err := s.VerifyTicket(ctx, initial.SeatQR[b]); err != nil || old.Valid {
+		t.Fatal("old qr", err)
+	}
+	now := s.bookingNow()
+	s.bookingNow = func() time.Time { return now.Add(-time.Second) }
+	if early, err := s.VerifyTicket(ctx, initial.SeatQR[a]); err != nil || early.Valid {
+		t.Fatal("too early", err)
+	}
+	s.bookingNow = func() time.Time { return now }
+	if entry, err := s.AdmitTicket(ctx, initial.SeatQR[a], 1); err != nil || !entry.Valid {
+		t.Fatal("unchanged qr", err)
+	}
+	req.ExpectedIssueNo = latest.Issue.IssueNo
+	req.Seats = []string{a}
+	if _, err := s.AdminIssueTicket(ctx, r.ReservationID, 1, req); err == nil {
+		t.Fatal("used seat reissued")
+	}
+	s.bookingNow = func() time.Time { return now.Add(4 * time.Hour) }
+	if expired, err := s.GuestTicket(ctx, r); !errors.Is(err, errTicketNotIssuable) || len(expired.SeatQR) > 0 {
+		t.Fatal("expired qr", err)
 	}
 }

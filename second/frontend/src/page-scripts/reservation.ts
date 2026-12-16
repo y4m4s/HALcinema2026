@@ -3,7 +3,7 @@
 import { escapeHtml, formatYen } from '../components/booking/utils'
 import { requestJSON, getAuthHeaders, readMemberSession, MEMBER_SESSION_CHANGE_EVENT } from './member-session'
 import { closeTicketDialogs, openTicketDialog } from '../ticket/ticketModal'
-import { downloadTicketPdf } from '../ticket/ticketPdf'
+import { downloadTicketPdf, ticketNotice } from '../ticket/ticketPdf'
 
 export function runReservation() {
   const form = document.getElementById('reservation-lookup-form')
@@ -70,7 +70,7 @@ export function runReservation() {
                   <span>${escapeHtml(item.reservationId)} ／ ${escapeHtml(statusLabel(item.status))}</span>
                   <b>詳細を見る ›</b>
                 </button>
-                ${ticketActions(item.status)}
+                ${ticketActions(item)}
                 </article>`).join('')}
             </div>
             <button class="btn-ghost" type="button" data-guest>ゲスト購入分を確認する</button>
@@ -209,12 +209,15 @@ export function runReservation() {
             <strong>${formatYen(payment.amount)}</strong>
           </div>
         </div>
-        ${ticketActions(reservation.status)}
+        ${ticketActions(reservation)}
       </section>
     `
   }
 
-  function ticketActions(status) {
+  function ticketActions(item) {
+    const { status } = item
+    const notice = ticketNotice(item)
+    if (notice) return `<p class="reservation-help">${escapeHtml(notice)}</p>`
     if (status !== 'confirmed' && status !== 'used') return ''
     return `
       <div class="member-history-ticket reservation-ticket-actions">
@@ -237,14 +240,15 @@ export function runReservation() {
       if (error) error.hidden = true
       try {
         const path = memberToken ? '/api/members/reservations/' + encodeURIComponent(identity.reservationId) + '/ticket' : '/api/reservations/ticket'
-        const ticket = await requestJSON(path, {
+        const refresh = () => requestJSON(path, {
           method: 'POST',
           ...(memberToken ? { headers: getAuthHeaders(memberToken) } : { body: JSON.stringify(identity) }),
           signal: lookupAbort.signal,
         })
+        const ticket = await refresh()
         if (!isCurrent()) return
         if (button.dataset.ticketAction === 'pdf') await downloadTicketPdf(ticket, isCurrent)
-        else await openTicketDialog(ticket, isCurrent)
+        else await openTicketDialog(ticket, isCurrent, refresh)
       } catch (cause) {
         if (!isCurrent()) return
         if (error) {

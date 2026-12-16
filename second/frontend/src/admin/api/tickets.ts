@@ -35,12 +35,12 @@ export function listTickets(filters: { page: number; date: string; q?: string; t
 
 // GET /api/admin/tickets/{reservationNo}
 export function getTicket(reservationNo: string) {
-  return request<TicketData>(idPath(BASE, reservationNo))
+  return request<TicketData>(idPath(BASE, reservationNo), { cache: 'no-store' })
 }
 
 // POST /api/admin/tickets/{reservationNo}/issue （有効な発券があれば再発券。理由必須）
-export function issueTicket(reservationNo: string, reason: string) {
-  return request<TicketData>(`${idPath(BASE, reservationNo)}/issue`, json('POST', { reason }))
+export function issueTicket(reservationNo: string, reason: string, expectedIssueNo: string, seats: string[]) {
+  return request<TicketData>(`${idPath(BASE, reservationNo)}/issue`, json('POST', { reason, expectedIssueNo, seats }))
 }
 
 // POST /api/admin/tickets/{reservationNo}/void

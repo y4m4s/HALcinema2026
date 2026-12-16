@@ -91,3 +91,14 @@
 .ticket-admin__pagination input { width: auto; }
 .ticket-admin__pagination span { margin-left: auto; }
 .ticket-admin__pagination button:disabled { opacity: .45; cursor: default; }
+
+.ticket-seat-targets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+.ticket-seat-targets label { display: flex; align-items: center; gap: 6px; }
+.ticket-seat-targets small { width: 100%; color: var(--text2); }

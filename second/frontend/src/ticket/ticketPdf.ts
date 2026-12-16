@@ -21,6 +21,10 @@ export type TicketIssueInfo = {
 export type TicketLine = { code: string; name: string; count: number; price: number }
 
 export type TicketData = {
+  seatReissued?: Record<string, boolean>
+  seatTypes: Record<string, string>
+  seatIssues: Record<string, string>
+  seatIssuedAt: Record<string, string>
   seatQR?: Record<string, string>
   admitted?: Record<string, boolean>
   reservationNo: string
@@ -122,7 +126,7 @@ function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number
 
 // 1座席ぶんの券面を描く。seatIndex は seats の位置（座席がない予約は 0）。
 export async function renderTicketCanvas(ticket: TicketData, seatIndex: number) {
-  const payload = ticket.seatQR?.[ticket.seats[seatIndex]]
+  const payload = ticket.issuable && ticket.seatQR?.[ticket.seats[seatIndex]]
   if (!ticket.issue || !payload) throw new Error('有効な発券がありません。')
   const width = TICKET_WIDTH_MM * PX_PER_MM
   const height = TICKET_HEIGHT_MM * PX_PER_MM
@@ -152,7 +156,7 @@ export async function renderTicketCanvas(ticket: TicketData, seatIndex: number) 
   ctx.fillText(`入場券  ${seatIndex + 1} / ${seatCount}`, stubX - 50, 56)
   ctx.textAlign = 'left'
   ctx.textBaseline = 'alphabetic'
-  if (ticket.issue.issueType === 'reissue') {
+  if (ticket.seatReissued?.[seat]) {
     ctx.fillStyle = '#c0392b'
     ctx.font = `700 24px ${FONT_SANS}`
     ctx.fillText('再発行', 360, 64)
@@ -181,8 +185,9 @@ export async function renderTicketCanvas(ticket: TicketData, seatIndex: number) 
 
   label(ctx, '券種', 860, 392)
   ctx.fillStyle = NAVY
-  fitText(ctx, ticketLinesLabel(ticket.tickets), stubX - 900, 32, 700)
-  ctx.fillText(ticketLinesLabel(ticket.tickets), 860, 440)
+  const seatType = ticket.seatTypes[seat]
+  fitText(ctx, seatType, stubX - 900, 32, 700)
+  ctx.fillText(seatType, 860, 440)
 
   // 下部の発券情報
   ctx.strokeStyle = 'rgba(14,30,56,0.18)'
@@ -194,8 +199,8 @@ export async function renderTicketCanvas(ticket: TicketData, seatIndex: number) 
 
   const rows: [string, string][] = [
     ['予約番号', ticket.reservationNo],
-    ['発券番号', ticket.issue.issueNo],
-    ['発券日時', formatIssuedAt(ticket.issue.issuedAt)],
+    ['発券番号', ticket.seatIssues[seat]],
+    ['発券日時', formatIssuedAt(ticket.seatIssuedAt[seat])],
     ['お名前', `${ticket.customerName} 様`],
   ]
   rows.forEach(([name, value], index) => {
@@ -250,10 +255,12 @@ export async function createTicketPdf(ticket: TicketData) {
   const { jsPDF } = await import('jspdf')
   const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [TICKET_HEIGHT_MM, TICKET_WIDTH_MM], compress: true })
   pdf.setProperties({ title: `HALシネマ チケット ${ticket.reservationNo}`, author: 'HAL CINEMA', creator: 'HALシネマ チケット発券システム' })
-  const pages = Math.max(ticket.seats.length, 1)
+  const seats = ticket.seats.filter(seat => ticket.seatQR?.[seat] && !ticket.admitted?.[seat])
+  if (!seats.length || !ticket.issuable) throw new Error('出力できる座席がありません。')
+  const pages = seats.length
   for (let index = 0; index < pages; index += 1) {
     if (index > 0) pdf.addPage([TICKET_HEIGHT_MM, TICKET_WIDTH_MM], 'landscape')
-    const canvas = await renderTicketCanvas(ticket, index)
+    const canvas = await renderTicketCanvas({ ...ticket, seats }, index)
     pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, TICKET_WIDTH_MM, TICKET_HEIGHT_MM)
   }
   return pdf
@@ -269,4 +276,23 @@ export async function downloadTicketPdf(ticket: TicketData, shouldSave: () => bo
   if (!shouldSave()) return false
   pdf.save(ticketPdfFileName(ticket))
   return true
+}
+
+export function ticketNotice(item: {status: string; ticketState?: string}) {
+  if (item.status === 'used') return '入場済み'
+  if (item.status !== 'confirmed') return ''
+  switch (item.ticketState) {
+    case 'ended': return '上映終了'
+    case 'cancelled': return '上映中止'
+    case 'unavailable': return '現在発券できません'
+    case 'voided': return '発券取消済みです。窓口にお問い合わせください。'
+    default: return ''
+  }
+}
+
+export function checkTicketVersion(previous: TicketData, latest: TicketData) {
+  if (!latest.issuable || !latest.issue || previous.issue?.issueNo !== latest.issue.issueNo ||
+      previous.seats.some(seat => previous.seatQR?.[seat] !== latest.seatQR?.[seat])) {
+    throw new Error('発券または入場状況が変わりました。最新の情報を確認してください。')
+  }
 }

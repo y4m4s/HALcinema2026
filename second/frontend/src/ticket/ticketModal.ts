@@ -1,5 +1,5 @@
 import './ticket-modal.css'
-import { downloadTicketPdf, formatIssuedAt, formatTicketDate, ticketLinesLabel, ticketQRDataURL, type TicketData } from './ticketPdf'
+import { checkTicketVersion, downloadTicketPdf, formatIssuedAt, formatTicketDate, ticketLinesLabel, ticketQRDataURL, type TicketData } from './ticketPdf'
 
 // お客様側のチケット表示ダイアログ（QRコード表示・PDF発券）。
 // 会員の購入履歴と、非会員の予約照会の両方から使う。
@@ -13,16 +13,16 @@ export function closeTicketDialogs() {
 }
 
 // shouldOpen はQR画像の生成後に呼ぶ。その間にログアウトや画面切替があれば開かない。
-export async function openTicketDialog(ticket: TicketData, shouldOpen: () => boolean = () => true) {
+export async function openTicketDialog(ticket: TicketData, shouldOpen: () => boolean, refresh: () => Promise<TicketData>) {
   if (!ticket.seats.length) throw new Error('座席情報がありません。')
   const codes = await Promise.all(ticket.seats.map(async seat => {
+    if (ticket.admitted?.[seat]) return `<p>${escapeHtml(seat)} ／ 入場済み</p>`
     const payload = ticket.seatQR?.[seat]
     if (!payload) throw new Error('有効な発券がありません。')
-    const used = ticket.status === 'used' || ticket.admitted?.[seat]
     const qr = await ticketQRDataURL(payload, 560)
-    return `<figure class="ticket-dialog__qr${used ? ' is-used' : ''}">
+    return `<figure class="ticket-dialog__qr">
       <img src="${qr}" alt="${escapeHtml(seat)} 入場用QRコード" width="240" height="240">
-      <figcaption>${escapeHtml(seat)} ／ ${used ? '入場済み' : '入場時にご提示ください'}</figcaption>
+      <figcaption>${escapeHtml(seat)} ／ ${escapeHtml(ticket.seatTypes[seat])} ／ ${escapeHtml(ticket.seatIssues[seat])}<br>${escapeHtml(formatIssuedAt(ticket.seatIssuedAt[seat]))}</figcaption>
     </figure>`
   }))
   if (!shouldOpen()) return null
@@ -46,8 +46,6 @@ export async function openTicketDialog(ticket: TicketData, shouldOpen: () => boo
         <div><dt>座席</dt><dd class="ticket-dialog__seats">${escapeHtml(ticket.seats.join(' / ') || '-')}</dd></div>
         <div><dt>券種</dt><dd>${escapeHtml(ticketLinesLabel(ticket.tickets))}</dd></div>
         <div><dt>予約番号</dt><dd class="ticket-dialog__mono">${escapeHtml(ticket.reservationNo)}</dd></div>
-        <div><dt>発券番号</dt><dd class="ticket-dialog__mono">${escapeHtml(ticket.issue?.issueNo)}${ticket.issue?.issueType === 'reissue' ? '（再発行）' : ''}</dd></div>
-        <div><dt>発券日時</dt><dd>${escapeHtml(formatIssuedAt(ticket.issue?.issuedAt ?? ''))}</dd></div>
       </dl>
     </div>
     <p class="ticket-dialog__error" data-ticket-error role="alert" hidden></p>
@@ -72,7 +70,10 @@ export async function openTicketDialog(ticket: TicketData, shouldOpen: () => boo
     pdfButton.textContent = 'PDFを作成しています…'
     if (error) error.hidden = true
     try {
-      await downloadTicketPdf(ticket)
+      const latest = await refresh()
+      if (!shouldOpen() || !dialog.open) return
+      checkTicketVersion(ticket, latest)
+      await downloadTicketPdf(latest, () => shouldOpen() && dialog.open)
     } catch (cause) {
       if (error) {
         error.textContent = cause instanceof Error ? cause.message : 'PDFの作成に失敗しました。'

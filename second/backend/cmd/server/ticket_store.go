@@ -24,6 +24,7 @@ const (
 )
 
 var (
+	errTicketChanged     = errors.New("ticket changed")
 	errTicketNotIssuable = errors.New("ticket not issuable")
 	errTicketNotFound    = errors.New("ticket not found")
 	errTicketVoided      = errors.New("ticket voided")
@@ -44,6 +45,11 @@ type ticketIssue struct {
 }
 
 type ticketView struct {
+	SeatReissued map[string]bool   `json:"seatReissued,omitempty"`
+	SeatTypes    map[string]string `json:"seatTypes"`
+	SeatIssues   map[string]string `json:"seatIssues"`
+	SeatIssuedAt map[string]string `json:"seatIssuedAt"`
+
 	SeatQR        map[string]string         `json:"seatQR,omitempty"`
 	Admitted      map[string]bool           `json:"admitted,omitempty"`
 	ReservationNo string                    `json:"reservationNo"`
@@ -85,7 +91,9 @@ type ticketVerifyResult struct {
 }
 
 type ticketIssueRequest struct {
-	Reason string `json:"reason"`
+	ExpectedIssueNo string   `json:"expectedIssueNo"`
+	Seats           []string `json:"seats"`
+	Reason          string   `json:"reason"`
 }
 
 type ticketVerifyRequest struct {
@@ -128,6 +136,14 @@ func (s *reservationStore) migrateTicketIssues(ctx context.Context) error {
     admin_id INTEGER NOT NULL,
     admitted_at TEXT NOT NULL,
     PRIMARY KEY(reservation_id,seat_code)
+);`); err != nil {
+		return err
+	}
+	if _, err = s.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS ticket_seat_sources (
+    issue_id INTEGER NOT NULL REFERENCES ticket_issues(id) ON DELETE CASCADE,
+    seat_code TEXT NOT NULL,
+    source_id INTEGER NOT NULL REFERENCES ticket_issues(id) ON DELETE CASCADE,
+    PRIMARY KEY(issue_id,seat_code)
 );`); err != nil {
 		return err
 	}
@@ -187,13 +203,13 @@ func (s *reservationStore) customerTicket(ctx context.Context, id int64, channel
 	if err != nil {
 		return view, err
 	}
+	if !view.Issuable {
+		return ticketView{}, errTicketNotIssuable
+	}
 	if view.Issue != nil {
 		return view, nil
 	}
-	if !view.Issuable {
-		return view, errTicketNotIssuable
-	}
-	if _, err := s.issueTicket(ctx, id, channel, 0, "", false); err != nil {
+	if _, err := s.issueTicket(ctx, id, channel, 0, nil); err != nil {
 		return ticketView{}, err
 	}
 	return s.ticketView(ctx, id, false)
@@ -296,8 +312,8 @@ func (s *reservationStore) AdminTicket(ctx context.Context, no string) (ticketVi
 }
 
 // AdminIssueTicket は窓口からの発券。発券履歴が1件でもあれば（取消後も含めて）理由必須の再発券として扱う。
-func (s *reservationStore) AdminIssueTicket(ctx context.Context, no string, adminID int64, reason string) (ticketView, error) {
-	reason = strings.TrimSpace(reason)
+func (s *reservationStore) AdminIssueTicket(ctx context.Context, no string, adminID int64, req ticketIssueRequest) (ticketView, error) {
+	reason := strings.TrimSpace(req.Reason)
 	if exceedsRunes(reason, maxTicketReasonRunes) || hasControlChars(reason) {
 		return ticketView{}, validationError("理由は100文字以内で入力してください。")
 	}
@@ -315,10 +331,16 @@ func (s *reservationStore) AdminIssueTicket(ctx context.Context, no string, admi
 	if len(view.History) > 0 && reason == "" {
 		return ticketView{}, validationError("再発券の理由を入力してください。")
 	}
-	if _, err := s.issueTicket(ctx, id, ticketChannelAdmin, adminID, reason, true); err != nil {
+	req.Reason = reason
+	number, err := s.issueTicket(ctx, id, ticketChannelAdmin, adminID, &req)
+	if err != nil {
 		return ticketView{}, err
 	}
-	return s.ticketView(ctx, id, true)
+	updated, err := s.ticketView(ctx, id, true)
+	if err == nil && (updated.Issue == nil || updated.Issue.IssueNo != number) {
+		return ticketView{}, errTicketChanged
+	}
+	return updated, err
 }
 
 // AdminVoidTicket は有効な発券を取り消す（QRコードを無効にする）。
@@ -392,19 +414,20 @@ func (s *reservationStore) VerifyTicket(ctx context.Context, payload string) (ti
 		view.Issue.QRPayload = ""
 	}
 	switch {
-	case view.Issue == nil || view.Issue.IssueNo != parts[1]:
+	case view.Issue == nil || view.SeatIssues[seat] != parts[1]:
 		return ticketVerifyResult{Valid: false, Message: "再発券または取消により無効になったチケットです。", Ticket: &view}, nil
 	case view.Status == "used" || view.Admitted[seat]:
 		return ticketVerifyResult{Valid: false, Message: "入場済みのチケットです。", Ticket: &view}, nil
 	case view.Status != "confirmed":
 		return ticketVerifyResult{Valid: false, Message: "予約が有効ではありません。", Ticket: &view}, nil
 	}
+	now := s.bookingNow().Unix()
 	var allowed bool
-	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM schedules sch JOIN reservations r ON r.schedule_id=sch.id WHERE r.id=? AND `+admissionAllowed+`)`, reservationID, s.bookingNow().Unix(), s.bookingNow().Unix()).Scan(&allowed); err != nil {
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM schedules sch JOIN reservations r ON r.schedule_id=sch.id WHERE r.id=? AND `+admissionAllowed+`)`, reservationID, now, now).Scan(&allowed); err != nil {
 		return ticketVerifyResult{}, err
 	}
 	if !allowed {
-		return ticketVerifyResult{Message: "上映対象外です。上映日・終了時刻・公開状態を確認してください。", Ticket: &view}, nil
+		return ticketVerifyResult{Message: "入場は上映開始15分前から終了までです。上映中止・非公開の場合も入場できません。", Ticket: &view}, nil
 	}
 	return ticketVerifyResult{Valid: true, Seat: seat, Message: "有効なチケットです。", Ticket: &view}, nil
 }
@@ -426,7 +449,7 @@ func (s *reservationStore) reservationIDByNo(ctx context.Context, no string) (in
 
 // issueTicket は発券を1件記録する。replace=true なら有効な発券を無効にしてから発券する（窓口の再発券）。
 // 種別（発券/再発券）・理由の必須判定・予約状態の確認は、書込と同じトランザクション内で行う。
-func (s *reservationStore) issueTicket(ctx context.Context, reservationID int64, channel string, adminID int64, reason string, replace bool) (string, error) {
+func (s *reservationStore) issueTicket(ctx context.Context, reservationID int64, channel string, adminID int64, req *ticketIssueRequest) (string, error) {
 	token, err := randomToken(24)
 	if err != nil {
 		return "", err
@@ -437,13 +460,31 @@ func (s *reservationStore) issueTicket(ctx context.Context, reservationID int64,
 		return "", err
 	}
 	defer tx.Rollback()
+	// SQLiteの書き込み権を取得してから、画面で確認された版と照合する。
+	if _, err = tx.ExecContext(ctx, `UPDATE reservations SET status=status WHERE id=?`, reservationID); err != nil {
+		return "", err
+	}
 	var count, active int
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(status = 'active'), 0) FROM ticket_issues WHERE reservation_id = ?`, reservationID).Scan(&count, &active); err != nil {
 		return "", err
 	}
-	if active > 0 && !replace {
+	if active > 0 && req == nil {
 		// 同時に発券された場合は、先に確定した発券を使う。
 		return "", nil
+	}
+	var previous int64
+	reason := ""
+	if req != nil {
+		reason = req.Reason
+		var expected string
+		if count > 0 {
+			if err := tx.QueryRowContext(ctx, `SELECT id,issue_no FROM ticket_issues WHERE reservation_id=? ORDER BY id DESC LIMIT 1`, reservationID).Scan(&previous, &expected); err != nil {
+				return "", err
+			}
+		}
+		if req.ExpectedIssueNo != expected || (active > 0) != (len(req.Seats) > 0) {
+			return "", errTicketChanged
+		}
 	}
 	issueType := "issue"
 	if count > 0 {
@@ -456,7 +497,7 @@ func (s *reservationStore) issueTicket(ctx context.Context, reservationID int64,
 			return "", validationError("再発券の理由を入力してください。")
 		}
 	}
-	if replace {
+	if req != nil {
 		if _, err := tx.ExecContext(ctx, `UPDATE ticket_issues SET status = 'voided', voided_at = ? WHERE reservation_id = ? AND status = 'active'`, now, reservationID); err != nil {
 			return "", err
 		}
@@ -480,7 +521,17 @@ func (s *reservationStore) issueTicket(ctx context.Context, reservationID int64,
 	} else if n == 0 {
 		return "", errTicketNotIssuable
 	}
-	return token, tx.Commit()
+	var number string
+	var newID int64
+	if err := tx.QueryRowContext(ctx, `SELECT id,issue_no FROM ticket_issues WHERE qr_token=?`, token).Scan(&newID, &number); err != nil {
+		return "", err
+	}
+	if active > 0 {
+		if err := carryTicketSeats(ctx, tx, reservationID, previous, newID, req.Seats); err != nil {
+			return "", err
+		}
+	}
+	return number, tx.Commit()
 }
 
 func (s *reservationStore) ticketView(ctx context.Context, id int64, withHistory bool) (ticketView, error) {
@@ -563,3 +614,11 @@ func (s *reservationStore) ticketIssues(ctx context.Context, reservationID int64
 	}
 	return items, rows.Err()
 }
+
+// マイページと予約照会の表示を統一。発券時には再度状態を検査する。
+const ticketStateSQL = `CASE
+ WHEN sch.status='cancelled' THEN 'cancelled'
+ WHEN sch.status<>'published' THEN 'unavailable'
+ WHEN unixepoch(sch.end_at)<=unixepoch('now') THEN 'ended'
+ WHEN (SELECT status FROM ticket_issues WHERE reservation_id=r.id ORDER BY id DESC LIMIT 1)='voided' THEN 'voided'
+ ELSE 'available' END`
