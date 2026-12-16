@@ -1,5 +1,5 @@
 import { loadCatalog } from './page-scripts/catalog'
-﻿import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Layout } from './components/Layout'
 import { renderBreadcrumb } from './page-scripts/common'
 import { pageRunners } from './page-scripts/registry'
