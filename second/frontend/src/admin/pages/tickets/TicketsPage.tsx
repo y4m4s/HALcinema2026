@@ -18,12 +18,14 @@ const FILTERS: { value: TicketStatusFilter; label: string }[] = [
   { value: 'none', label: '未発券' },
   { value: 'issued', label: '発券済み' },
   { value: 'reissued', label: '再発券済み' },
+  { value: 'voided', label: '発券取消済み' },
 ]
 
 const TICKET_STATUS_LABELS: Record<AdminTicketListItem['ticketStatus'], string> = {
   none: '未発券',
   issued: '発券済み',
   reissued: '再発券済み',
+  voided: '発券取消済み',
 }
 
 const CHANNEL_LABELS: Record<string, string> = { member: '会員サイト', guest: '予約照会', admin: '窓口' }
@@ -145,7 +147,9 @@ export function TicketsPage() {
         await downloadTicketPdf(targets.length ? { ...updated, seats: targets } : updated)
         setNotice(`${message}PDFを出力しました。`)
       } catch (error) {
-        setDetailError(`発券は完了しています。PDFの出力に失敗したので「PDFを再出力」を押してください。（${errorMessage(error)}）`)
+        // 再出力でも同じ座席だけを出せるよう、選択を戻す。
+        setTargets(targets)
+        setDetailError(`発券は完了しています。PDFの出力に失敗したので、PDFを再出力してください。（${errorMessage(error)}）`)
       }
     }
     setBusy(false)
@@ -174,10 +178,14 @@ export function TicketsPage() {
     try {
       const latest = await getTicket(ticket.reservationNo)
       setTicket(latest)
-      setTargets([])
+      // 選択後に入場した座席は外す。全員入場済みなら、選んでいない座席を出さずに止める。
+      const seats = targets.filter(code => !latest.admitted?.[code])
+      setTargets(seats)
       checkTicketVersion(ticket, latest)
-      await downloadTicketPdf(latest)
-      setNotice('PDFを出力しました。')
+      if (targets.length && !seats.length) throw new Error('選択した座席は入場済みです。')
+      await downloadTicketPdf(seats.length ? { ...latest, seats } : latest)
+      setTargets([])
+      setNotice(seats.length ? `${seats.join('・')} のPDFを出力しました。` : 'PDFを出力しました。')
     } catch (error) {
       setDetailError(errorMessage(error))
     } finally {
@@ -208,7 +216,7 @@ export function TicketsPage() {
                 type="search"
                 value={query}
                 maxLength={100}
-                placeholder="予約番号・氏名・メール・電話番号"
+                placeholder="予約番号・発券番号・氏名・メール・電話番号"
                 onChange={(event) => { setQuery(event.target.value); setPage(1) }}
               />
             </label>
@@ -292,14 +300,14 @@ export function TicketsPage() {
               {ticket.issuable ? (
                 <form className="ticket-admin__actions" onSubmit={onIssue}>
                   {ticket.issue && <fieldset className="ticket-seat-targets" disabled={busy}>
-                    <legend>再発券する座席を選択</legend>
+                    <legend>再発券・PDF再出力する座席を選択</legend>
                     {ticket.seats.map(code => <label key={code}>
                       <input type="checkbox" disabled={Boolean(ticket.admitted?.[code])}
                         checked={!ticket.admitted?.[code] && targets.includes(code)}
                         onChange={e => setTargets(e.target.checked ? [...targets, code] : targets.filter(s => s !== code))} />
                       {code} ／ {ticket.seatTypes[code]} {ticket.admitted?.[code] ? '（入場済み）' : ''}
                     </label>)}
-                    <small>選択した座席だけ旧QRが無効になります。発券取消は予約全体が対象です。</small>
+                    <small>再発券すると、選択した座席だけ旧QRが無効になります。PDFの再出力では無効になりません。発券取消は予約全体が対象です。</small>
                   </fieldset>}
                   {hasHistory && (
                     <label className="admin-field">
@@ -309,7 +317,7 @@ export function TicketsPage() {
                   )}
                   <div className="ticket-admin__buttons">
                     <button type="submit" className="admin-btn admin-btn--primary" disabled={busy}>{hasHistory ? '再発券してPDF出力' : '発券してPDF出力'}</button>
-                    {ticket.issue && <button type="button" className="admin-btn admin-btn--secondary" disabled={busy} onClick={() => void onPrint()}>PDFを再出力</button>}
+                    {ticket.issue && <button type="button" className="admin-btn admin-btn--secondary" disabled={busy} onClick={() => void onPrint()}>{targets.length ? '選択した座席のPDFを再出力' : 'PDFを再出力（未入場の全席）'}</button>}
                     {ticket.issue && <button type="button" className="admin-btn admin-btn--danger" disabled={busy} onClick={onVoid}>発券を取消</button>}
                   </div>
                 </form>

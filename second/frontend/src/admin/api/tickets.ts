@@ -3,7 +3,7 @@ import { idPath, json, request } from './client'
 
 const BASE = '/api/admin/tickets'
 
-export type TicketStatusFilter = '' | 'none' | 'issued' | 'reissued'
+export type TicketStatusFilter = '' | 'none' | 'issued' | 'reissued' | 'voided'
 
 export type AdminTicketListItem = {
   reservationNo: string
@@ -13,7 +13,7 @@ export type AdminTicketListItem = {
   screen: string
   startAt: string
   paymentStatus: string
-  ticketStatus: 'none' | 'issued' | 'reissued'
+  ticketStatus: 'none' | 'issued' | 'reissued' | 'voided'
   issueCount: number
   lastIssuedAt: string
 }

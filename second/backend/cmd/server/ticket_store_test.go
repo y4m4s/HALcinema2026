@@ -96,6 +96,16 @@ func TestTicketIssueReissueAndVerify(t *testing.T) {
 	if err != nil || voided.Issue != nil || voided.History[0].VoidReason != "誤発券" || voided.History[0].VoidedBy == "" {
 		t.Fatalf("void: %+v, %v", voided.Issue, err)
 	}
+	// 取り消した予約は「未発券」と区別し、券面の発券番号（再発券前の番号も含む）で探せる。
+	for _, issueNo := range []string{first.Issue.IssueNo, reissued.Issue.IssueNo} {
+		list, err := store.AdminTickets(ctx, issueNo, "voided", testShowDate, 1)
+		if err != nil || list.Total != 1 || list.Items[0].ReservationNo != lookup.ReservationID || list.Items[0].TicketStatus != "voided" {
+			t.Fatalf("voided list by %s: %+v, %v", issueNo, list, err)
+		}
+	}
+	if list, err := store.AdminTickets(ctx, lookup.ReservationID, "none", testShowDate, 1); err != nil || list.Total != 0 {
+		t.Fatalf("voided ticket must not be listed as not issued: %+v, %v", list, err)
+	}
 	if _, err := store.AdminVoidTicket(ctx, lookup.ReservationID, reissued.Issue.IssueNo, 1, "誤発券"); !errors.Is(err, errTicketNotFound) {
 		t.Fatalf("void twice: %v", err)
 	}

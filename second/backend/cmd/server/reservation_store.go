@@ -1392,15 +1392,17 @@ func (s *reservationStore) Create(ctx context.Context, req reservationCreateRequ
 
 	// Recheck after the idempotency claim acquires SQLite's write lock: an
 	// administrator may have changed/cancelled the showtime during the lookup.
-	var bookable int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM schedules
+	bookingNow := s.bookingNow()
+	var endAtUnix int64
+	err = tx.QueryRowContext(ctx, `SELECT unixepoch(end_at) FROM schedules
 		WHERE id = ? AND movie_id = ? AND screen_id = ? AND start_at = ? AND status = 'published' AND movie_id IN (SELECT id FROM movies WHERE publication='published' AND status='now')
 		AND unixepoch(end_at) > unixepoch(?)`,
-		showtime.id, showtime.movieID, showtime.screenID, showtime.startAt, s.bookingNow().UTC().Format(time.RFC3339)).Scan(&bookable); err != nil {
-		return reservationCreateResponse{}, err
-	}
-	if bookable != 1 {
+		showtime.id, showtime.movieID, showtime.screenID, showtime.startAt, bookingNow.UTC().Format(time.RFC3339)).Scan(&endAtUnix)
+	if errors.Is(err, sql.ErrNoRows) {
 		return reservationCreateResponse{}, errShowtimeNotFound
+	}
+	if err != nil {
+		return reservationCreateResponse{}, err
 	}
 
 	if err := expireStaleSeatHoldsTx(ctx, tx, now); err != nil {
@@ -1434,7 +1436,9 @@ func (s *reservationStore) Create(ctx context.Context, req reservationCreateRequ
 	paymentDueAt := ""
 	if req.PaymentMethod == "konbini" {
 		status = "pending"
-		paymentDueAt = nowTime.Add(reservationSeatHoldDuration).Format(time.RFC3339)
+		// 上映終了後は発券できないため、支払期限も上映終了までとする。
+		hold := min(reservationSeatHoldDuration, time.Unix(endAtUnix, 0).Sub(bookingNow))
+		paymentDueAt = nowTime.Add(hold).Format(time.RFC3339)
 		seatHoldExpiresAt = paymentDueAt
 	}
 

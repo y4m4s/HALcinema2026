@@ -598,6 +598,25 @@ func TestReservationStoreKonbiniHoldExpires(t *testing.T) {
 	}
 }
 
+// 上映終了が30分以内に迫っている回は、支払期限も上映終了までにする。
+func TestReservationStoreKonbiniDeadlineEndsWithShowing(t *testing.T) {
+	store, db := newTestReservationStore(t)
+	store.bookingNow = func() time.Time { return time.Date(2026, 5, 15, 10, 16, 0, 0, time.UTC) } // 19:26 終了の10分前
+	before := time.Now().UTC().Truncate(time.Second)
+	result, err := store.Create(context.Background(), reservationCreateRequest{
+		MovieID: "1", Screen: "1", Start: "17:00", End: "19:26", Date: testShowDate,
+		Seats: []string{firstFreeSeat(t, db, testScheduleID(t, db))}, Tickets: map[string]int{"adult": 1}, PaymentMethod: "konbini",
+		Customer: reservationCustomer{Name: "期限テスト", NameKana: "きげんてすと", Email: "due@example.com", Tel: "09011112222"},
+	}, nil, "konbini-end-000001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	due, err := time.Parse(time.RFC3339, result.PaymentDueAt)
+	if err != nil || due.Before(before.Add(10*time.Minute)) || due.After(time.Now().UTC().Add(10*time.Minute)) {
+		t.Fatalf("paymentDueAt = %q, want 10 minutes after %s: %v", result.PaymentDueAt, before, err)
+	}
+}
+
 func TestMemberHistoryShowsKonbiniDeadline(t *testing.T) {
 	store, db := newTestReservationStore(t)
 	ctx := context.Background()

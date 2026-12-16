@@ -73,7 +73,7 @@ function renderPaymentDetail({ state, qrProviders, konbiniStores, cardBrand, err
   if (state.payment === 'konbini') {
     return renderOptionPicker({
       title: '支払うコンビニを選択',
-      note: `お支払い金額は ${formatYen(totals.total)} です。購入確定後30分間、座席を仮押さえします。30分以内にお支払いがない場合、予約は自動で取り消されます。`,
+      note: `お支払い金額は ${formatYen(totals.total)} です。購入確定後30分間（その前に上映が終わる場合は上映終了まで）、座席を仮押さえします。期限までにお支払いがない場合、予約は自動で取り消されます。`,
       field: 'konbiniStore',
       options: konbiniStores,
       selected: state.paymentDetails.konbiniStore,
