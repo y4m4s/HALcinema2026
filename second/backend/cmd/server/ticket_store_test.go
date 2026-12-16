@@ -6,14 +6,19 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 func createTicketTestReservation(t *testing.T, store *reservationStore, key string) reservationLookupRequest {
 	t.Helper()
+	return createSeatReservation(t, store, key, 1)
+}
+func createSeatReservation(t *testing.T, store *reservationStore, key string, count int) reservationLookupRequest {
+	store.bookingNow = func() time.Time { return time.Date(2026, 5, 15, 7, 0, 0, 0, time.UTC) }
 	db := store.db
 	req := reservationCreateRequest{
 		MovieID: "1", Screen: "1", Start: "17:00", End: "19:26", Date: testShowDate,
-		Seats: firstFreeSeats(t, db, testScheduleID(t, db), 1), Tickets: map[string]int{"adult": 1}, PaymentMethod: "credit",
+		Seats: firstFreeSeats(t, db, testScheduleID(t, db), count), Tickets: map[string]int{"adult": count}, PaymentMethod: "credit",
 		Customer: reservationCustomer{Name: "発券テスト", NameKana: "はっけんてすと", Email: "ticket@example.com", Tel: "09011112222"},
 	}
 	created, err := store.Create(context.Background(), req, nil, key)
@@ -129,5 +134,63 @@ func TestTicketIssueRejectsCancelledReservationInsideTransaction(t *testing.T) {
 	var count int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM ticket_issues WHERE reservation_id = ?`, id).Scan(&count); err != nil || count != 0 {
 		t.Fatalf("ticket rows = %d, %v", count, err)
+	}
+}
+
+func TestTicketSeatAdmission(t *testing.T) {
+	s, db := newTestReservationStore(t)
+	ctx := context.Background()
+	req := createSeatReservation(t, s, "ticket-test-0000003", 2)
+	v, err := s.GuestTicket(ctx, req)
+	if err != nil || len(v.SeatQR) != 2 || v.Issue.QRPayload != "" {
+		t.Fatalf("multi: %v", err)
+	}
+	a, b := v.SeatQR[v.Seats[0]], v.SeatQR[v.Seats[1]]
+	if a == b {
+		t.Fatal("shared qr")
+	}
+	check := func(code string, valid bool) {
+		t.Helper()
+		r, err := s.VerifyTicket(ctx, code)
+		if err != nil || r.Valid != valid {
+			t.Fatalf("verify %+v %v", r, err)
+		}
+	}
+	now := s.bookingNow
+	s.bookingNow = func() time.Time { return now().Add(4 * time.Hour) }
+	check(a, false)
+	s.bookingNow = func() time.Time { return now().Add(-24 * time.Hour) }
+	check(a, false)
+	s.bookingNow = now
+	id := testScheduleID(t, db)
+	for _, status := range []string{"cancelled", "published"} {
+		if _, err := db.Exec("UPDATE schedules SET status=? WHERE id=?", status, id); err != nil {
+			t.Fatal(err)
+		}
+		check(a, status == "published")
+	}
+	admit := func(code string, valid bool) {
+		t.Helper()
+		r, err := s.AdmitTicket(ctx, code, 1)
+		if err != nil || r.Valid != valid {
+			t.Fatalf("admit %+v %v", r, err)
+		}
+	}
+	admit(a, true)
+	admit(a, false)
+	check(b, true)
+	if err := s.adminCancelReservation(ctx, req.ReservationID); err == nil {
+		t.Fatal("cancel after admission")
+	}
+	next, err := s.AdminIssueTicket(ctx, req.ReservationID, 1, "紛失")
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(b, false)
+	check(next.SeatQR[v.Seats[0]], false)
+	admit(next.SeatQR[v.Seats[1]], true)
+	final, err := s.AdminTicket(ctx, req.ReservationID)
+	if err != nil || final.Status != "used" {
+		t.Fatalf("status %s %v", final.Status, err)
 	}
 }

@@ -44,6 +44,8 @@ type ticketIssue struct {
 }
 
 type ticketView struct {
+	SeatQR        map[string]string         `json:"seatQR,omitempty"`
+	Admitted      map[string]bool           `json:"admitted,omitempty"`
 	ReservationNo string                    `json:"reservationNo"`
 	Status        string                    `json:"status"`
 	MovieTitle    string                    `json:"movieTitle"`
@@ -76,6 +78,7 @@ type ticketAdminListItem struct {
 }
 
 type ticketVerifyResult struct {
+	Seat    string      `json:"seat,omitempty"`
 	Valid   bool        `json:"valid"`
 	Message string      `json:"message"`
 	Ticket  *ticketView `json:"ticket,omitempty"`
@@ -115,6 +118,16 @@ func (s *reservationStore) migrateTicketIssues(ctx context.Context) error {
     issue_id INTEGER PRIMARY KEY REFERENCES ticket_issues(id) ON DELETE CASCADE,
     admin_id INTEGER NOT NULL,
     reason TEXT NOT NULL
+);`); err != nil {
+		return err
+	}
+	if _, err = s.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS ticket_admissions (
+    reservation_id INTEGER NOT NULL REFERENCES reservations(id) ON DELETE CASCADE,
+    seat_code TEXT NOT NULL,
+    issue_no TEXT NOT NULL,
+    admin_id INTEGER NOT NULL,
+    admitted_at TEXT NOT NULL,
+    PRIMARY KEY(reservation_id,seat_code)
 );`); err != nil {
 		return err
 	}
@@ -321,7 +334,7 @@ func (s *reservationStore) VerifyTicket(ctx context.Context, payload string) (ti
 	var reservationID int64
 	var token string
 	err := s.db.QueryRowContext(ctx, `SELECT reservation_id, qr_token FROM ticket_issues WHERE issue_no = ?`, parts[1]).Scan(&reservationID, &token)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && subtle.ConstantTimeCompare([]byte(token), []byte(parts[2])) != 1) {
+	if errors.Is(err, sql.ErrNoRows) {
 		return ticketVerifyResult{Valid: false, Message: "発券記録が見つかりません。"}, nil
 	}
 	if err != nil {
@@ -333,15 +346,39 @@ func (s *reservationStore) VerifyTicket(ctx context.Context, payload string) (ti
 	}
 	// 有効判定は、返す発券情報（view.Issue）が照合したQRそのものかどうかで行う。
 	// 別々に読んだ状態を組み合わせると、照合中の再発券で旧QRを有効と返すおそれがある。
+	var seat string
+	for _, code := range view.Seats {
+		if subtle.ConstantTimeCompare([]byte(seatToken(token, code, len(view.Seats))), []byte(parts[2])) == 1 {
+			seat = code
+			break
+		}
+	}
+	if seat == "" {
+		if len(view.Seats) > 1 && subtle.ConstantTimeCompare([]byte(token), []byte(parts[2])) == 1 {
+			return ticketVerifyResult{Message: "旧形式の共通券です。座席別QRを再表示するか、PDFを再出力してください。"}, nil
+		}
+		return ticketVerifyResult{Message: "発券記録が見つかりません。"}, nil
+	}
+	view.SeatQR = nil
+	if view.Issue != nil {
+		view.Issue.QRPayload = ""
+	}
 	switch {
 	case view.Issue == nil || view.Issue.IssueNo != parts[1]:
 		return ticketVerifyResult{Valid: false, Message: "再発券または取消により無効になったチケットです。", Ticket: &view}, nil
-	case view.Status == "used":
+	case view.Status == "used" || view.Admitted[seat]:
 		return ticketVerifyResult{Valid: false, Message: "入場済みのチケットです。", Ticket: &view}, nil
 	case view.Status != "confirmed":
 		return ticketVerifyResult{Valid: false, Message: "予約が有効ではありません。", Ticket: &view}, nil
 	}
-	return ticketVerifyResult{Valid: true, Message: "有効なチケットです。", Ticket: &view}, nil
+	var allowed bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM schedules sch JOIN reservations r ON r.schedule_id=sch.id WHERE r.id=? AND `+admissionAllowed+`)`, reservationID, s.bookingNow().Unix(), s.bookingNow().Unix()).Scan(&allowed); err != nil {
+		return ticketVerifyResult{}, err
+	}
+	if !allowed {
+		return ticketVerifyResult{Message: "上映対象外です。上映日・終了時刻・公開状態を確認してください。", Ticket: &view}, nil
+	}
+	return ticketVerifyResult{Valid: true, Seat: seat, Message: "有効なチケットです。", Ticket: &view}, nil
 }
 
 // ---- 共通 ----
@@ -402,8 +439,8 @@ func (s *reservationStore) issueTicket(ctx context.Context, reservationID int64,
 	}
 	// 予約が確定状態のときだけ書き込む。確認後に予約が取り消された場合は発券しない。
 	result, err := tx.ExecContext(ctx, `INSERT INTO ticket_issues(reservation_id, issue_type, channel, admin_id, reason, qr_token, status, issued_at)
-		SELECT id, ?, ?, ?, ?, ?, 'active', ? FROM reservations WHERE id = ? AND status = 'confirmed'`,
-		issueType, channel, admin, reason, token, now, reservationID)
+		SELECT id, ?, ?, ?, ?, ?, 'active', ? FROM reservations WHERE id = ? AND status = 'confirmed' AND schedule_id IN (SELECT id FROM schedules WHERE status='published' AND unixepoch(end_at)>?)`,
+		issueType, channel, admin, reason, token, now, reservationID, s.bookingNow().Unix())
 	if err != nil {
 		if isUniqueConstraintError(err) {
 			return "", nil
@@ -440,7 +477,11 @@ func (s *reservationStore) ticketView(ctx context.Context, id int64, withHistory
 	view.Date = dateFromTimestamp(startAt)
 	view.Start = clockFromTimestamp(startAt)
 	view.End = clockFromTimestamp(endAt)
-	view.Issuable = ticketIssuableStatus(view.Status)
+	var published bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM schedules sch JOIN reservations r ON sch.id=r.schedule_id WHERE r.id=? AND sch.status='published' AND unixepoch(sch.end_at)>?)`, id, s.bookingNow().Unix()).Scan(&published); err != nil {
+		return view, err
+	}
+	view.Issuable = ticketIssuableStatus(view.Status) && published
 	if view.Seats, err = s.adminReservationSeatCodes(ctx, id); err != nil {
 		return view, err
 	}
@@ -456,6 +497,9 @@ func (s *reservationStore) ticketView(ctx context.Context, id int64, withHistory
 			active := issues[i]
 			if !withHistory {
 				active = ticketIssue{IssueNo: active.IssueNo, IssueType: active.IssueType, IssuedAt: active.IssuedAt, Status: active.Status, QRPayload: active.QRPayload}
+			}
+			if err := s.fillSeatQR(ctx, id, &view, &active); err != nil {
+				return view, err
 			}
 			view.Issue = &active
 		}

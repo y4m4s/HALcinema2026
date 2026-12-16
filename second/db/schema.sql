@@ -16,6 +16,7 @@ DROP TABLE IF EXISTS member_sessions;
 DROP TABLE IF EXISTS admin_sessions;
 DROP TABLE IF EXISTS admin_audit_log;
 DROP TABLE IF EXISTS admin_users;
+DROP TABLE IF EXISTS ticket_admissions;
 DROP TABLE IF EXISTS ticket_voids;
 DROP TABLE IF EXISTS ticket_issues;
 DROP TABLE IF EXISTS reservation_idempotency_keys;
@@ -371,7 +372,7 @@ CREATE TABLE payments (
 -- ============================================================
 -- ticket_issues: チケット発券履歴（四次開発 チケット発券システム）
 -- 有効(active)な発券は予約ごとに1件。再発券・取消で以前の発券は voided になる。
--- QRコードの値は HALCINEMA-TICKET:<issue_no>:<qr_token>。
+-- QRコードの値は HALCINEMA-TICKET:<issue_no>:<座席別トークン>。
 -- ============================================================
 CREATE TABLE ticket_issues (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -385,6 +386,14 @@ CREATE TABLE ticket_issues (
     status         TEXT    NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'voided')),
     issued_at      TEXT    NOT NULL,
     voided_at      TEXT
+);
+CREATE TABLE IF NOT EXISTS ticket_admissions (
+    reservation_id INTEGER NOT NULL REFERENCES reservations(id) ON DELETE CASCADE,
+    seat_code TEXT NOT NULL,
+    issue_no TEXT NOT NULL,
+    admin_id INTEGER NOT NULL,
+    admitted_at TEXT NOT NULL,
+    PRIMARY KEY(reservation_id,seat_code)
 );
 CREATE TABLE IF NOT EXISTS ticket_voids (
     issue_id INTEGER PRIMARY KEY REFERENCES ticket_issues(id) ON DELETE CASCADE,

@@ -14,11 +14,18 @@ export function closeTicketDialogs() {
 
 // shouldOpen はQR画像の生成後に呼ぶ。その間にログアウトや画面切替があれば開かない。
 export async function openTicketDialog(ticket: TicketData, shouldOpen: () => boolean = () => true) {
-  const payload = ticket.issue?.qrPayload
-  if (!payload) throw new Error('有効な発券がありません。')
-  const qr = await ticketQRDataURL(payload, 560)
+  if (!ticket.seats.length) throw new Error('座席情報がありません。')
+  const codes = await Promise.all(ticket.seats.map(async seat => {
+    const payload = ticket.seatQR?.[seat]
+    if (!payload) throw new Error('有効な発券がありません。')
+    const used = ticket.status === 'used' || ticket.admitted?.[seat]
+    const qr = await ticketQRDataURL(payload, 560)
+    return `<figure class="ticket-dialog__qr${used ? ' is-used' : ''}">
+      <img src="${qr}" alt="${escapeHtml(seat)} 入場用QRコード" width="240" height="240">
+      <figcaption>${escapeHtml(seat)} ／ ${used ? '入場済み' : '入場時にご提示ください'}</figcaption>
+    </figure>`
+  }))
   if (!shouldOpen()) return null
-  const used = ticket.status === 'used'
 
   const dialog = document.createElement('dialog')
   dialog.className = 'ticket-dialog'
@@ -32,10 +39,7 @@ export async function openTicketDialog(ticket: TicketData, shouldOpen: () => boo
       <button type="button" class="ticket-dialog__close" data-ticket-close aria-label="閉じる">×</button>
     </div>
     <div class="ticket-dialog__body">
-      <figure class="ticket-dialog__qr${used ? ' is-used' : ''}">
-        <img src="${qr}" alt="入場用QRコード（予約番号 ${escapeHtml(ticket.reservationNo)}）" width="240" height="240">
-        <figcaption>${used ? '入場済みのチケットです' : '入場時にこのQRコードを係員へご提示ください'}</figcaption>
-      </figure>
+      <div>${codes.join('')}</div>
       <dl class="ticket-dialog__info">
         <div><dt>上映日時</dt><dd>${escapeHtml(formatTicketDate(ticket.date))} ${escapeHtml(ticket.start)}–${escapeHtml(ticket.end)}</dd></div>
         <div><dt>スクリーン</dt><dd>${escapeHtml(ticket.screen)}</dd></div>

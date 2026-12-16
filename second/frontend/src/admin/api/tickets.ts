@@ -19,6 +19,7 @@ export type AdminTicketListItem = {
 }
 
 export type TicketVerifyResult = {
+  seat?: string
   valid: boolean
   message: string
   ticket?: TicketData
@@ -50,4 +51,8 @@ export function voidTicket(reservationNo: string, issueNo: string, reason: strin
 // POST /api/admin/tickets/verify
 export function verifyTicket(payload: string) {
   return request<TicketVerifyResult>(`${BASE}/verify`, json('POST', { payload }))
+}
+
+export function admitTicket(payload: string) {
+  return request<TicketVerifyResult>(BASE + '/admit', json('POST', { payload }))
 }

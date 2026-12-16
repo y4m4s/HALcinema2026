@@ -21,6 +21,8 @@ export type TicketIssueInfo = {
 export type TicketLine = { code: string; name: string; count: number; price: number }
 
 export type TicketData = {
+  seatQR?: Record<string, string>
+  admitted?: Record<string, boolean>
   reservationNo: string
   status: string
   movieTitle: string
@@ -120,7 +122,8 @@ function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number
 
 // 1座席ぶんの券面を描く。seatIndex は seats の位置（座席がない予約は 0）。
 export async function renderTicketCanvas(ticket: TicketData, seatIndex: number) {
-  if (!ticket.issue?.qrPayload) throw new Error('有効な発券がありません。')
+  const payload = ticket.seatQR?.[ticket.seats[seatIndex]]
+  if (!ticket.issue || !payload) throw new Error('有効な発券がありません。')
   const width = TICKET_WIDTH_MM * PX_PER_MM
   const height = TICKET_HEIGHT_MM * PX_PER_MM
   const canvas = document.createElement('canvas')
@@ -219,14 +222,14 @@ export async function renderTicketCanvas(ticket: TicketData, seatIndex: number) 
   // 半券（QRコード）
   ctx.fillStyle = '#f2f5fa'
   ctx.fillRect(stubX + 2, 0, width - stubX - 2, height)
-  const qr = await loadImage(await ticketQRDataURL(ticket.issue.qrPayload))
+  const qr = await loadImage(await ticketQRDataURL(payload))
   const qrSize = 380
   const qrX = stubX + (width - stubX - qrSize) / 2
   ctx.drawImage(qr, qrX, 150, qrSize, qrSize)
   ctx.textAlign = 'center'
   ctx.fillStyle = NAVY
   ctx.font = `700 26px ${FONT_SANS}`
-  ctx.fillText('入場用QRコード', stubX + (width - stubX) / 2, 110)
+  ctx.fillText(ticket.admitted?.[seat] || ticket.status === 'used' ? '入場済み' : '入場用QRコード', stubX + (width - stubX) / 2, 110)
   ctx.font = `700 52px ${FONT_MONO}`
   ctx.fillStyle = ACCENT
   ctx.fillText(seat, stubX + (width - stubX) / 2, 620)

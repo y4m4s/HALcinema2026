@@ -507,7 +507,7 @@ func validateAdminCustomer(customer reservationCustomer) error {
 	return nil
 }
 
-const seatLockedSQL = `SELECT EXISTS(SELECT 1 FROM ticket_issues WHERE reservation_id=?1 AND status='active')`
+const seatLockedSQL = `SELECT EXISTS(SELECT 1 FROM ticket_issues WHERE reservation_id=?1 AND status='active') OR EXISTS(SELECT 1 FROM ticket_admissions WHERE reservation_id=?1)`
 
 func (s *reservationStore) adminUpdateReservation(ctx context.Context, no string, req adminReservationUpdate) (adminReservation, error) {
 	if !validReservationNo(no) {
@@ -674,6 +674,13 @@ func (s *reservationStore) adminCancelReservation(ctx context.Context, no string
 	var status string
 	if err := tx.QueryRowContext(ctx, `SELECT status FROM reservations WHERE id = ?`, id).Scan(&status); err != nil {
 		return err
+	}
+	var admitted bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM ticket_admissions WHERE reservation_id=?)`, id).Scan(&admitted); err != nil {
+		return err
+	}
+	if admitted {
+		return validationError("入場済みの座席があるため取り消せません。")
 	}
 	if status != "pending" && status != "confirmed" {
 		return validationError("この予約は取り消せません。")

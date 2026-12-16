@@ -49,6 +49,21 @@ func registerTicketAdminRoutes(admin *gin.RouterGroup, reservations *reservation
 		}
 		c.JSON(http.StatusOK, items)
 	})
+	group.POST("/admit", func(c *gin.Context) {
+		limitJSONBody(c)
+		var req ticketVerifyRequest
+		if c.ShouldBindJSON(&req) != nil {
+			writeAPIError(c, 400, "QRコードを確認してください。")
+			return
+		}
+		admin := c.MustGet("admin").(adminIdentity)
+		result, err := reservations.AdmitTicket(c.Request.Context(), req.Payload, admin.ID)
+		if err != nil {
+			writeTicketError(c, err)
+			return
+		}
+		c.JSON(200, result)
+	})
 	group.POST("/verify", func(c *gin.Context) {
 		limitJSONBody(c)
 		var req ticketVerifyRequest
