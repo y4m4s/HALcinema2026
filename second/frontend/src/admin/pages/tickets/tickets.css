@@ -37,6 +37,7 @@
 }
 .ticket-admin__badge--issued { border-color: #3c9a6a; color: #7fd8a6; }
 .ticket-admin__badge--reissued { border-color: #c79a3a; color: #f0c870; }
+.ticket-admin__badge--voided { border-color: var(--red2); color: #ffb4aa; }
 .ticket-admin__empty,
 .ticket-admin__hint { margin: 0; font-size: 13px; color: var(--text2); }
 .ticket-admin__summary { display: grid; grid-template-columns: 180px 1fr; gap: 20px; }
@@ -76,6 +77,7 @@
 }
 @media (max-width: 640px) {
   .ticket-admin__summary { grid-template-columns: 1fr; }
+  .ticket-admin .admin-filter { flex-wrap: wrap; }
   .ticket-admin__verify-form { flex-direction: column; }
 }
 .ticket-admin__no:disabled { cursor: not-allowed; opacity: 0.6; }

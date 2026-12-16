@@ -78,7 +78,7 @@ type ticketAdminListItem struct {
 	Screen        string `json:"screen"`
 	StartAt       string `json:"startAt"`
 	PaymentStatus string `json:"paymentStatus"`
-	TicketStatus  string `json:"ticketStatus"` // none | issued | reissued
+	TicketStatus  string `json:"ticketStatus"` // none | issued | reissued | voided
 	IssueCount    int    `json:"issueCount"`
 	LastIssuedAt  string `json:"lastIssuedAt"`
 }
@@ -242,7 +242,7 @@ func (s *reservationStore) AdminTickets(ctx context.Context, query, ticketStatus
 	if exceedsRunes(query, 100) {
 		return result, validationError("検索語が長すぎます。")
 	}
-	if ticketStatus != "" && ticketStatus != "none" && ticketStatus != "issued" && ticketStatus != "reissued" {
+	if ticketStatus != "" && ticketStatus != "none" && ticketStatus != "issued" && ticketStatus != "reissued" && ticketStatus != "voided" {
 		return result, validationError("発券状態を確認してください。")
 	}
 	if err := s.expireStaleSeatHolds(ctx, time.Now().UTC().Format(time.RFC3339)); err != nil {
@@ -261,13 +261,15 @@ func (s *reservationStore) AdminTickets(ctx context.Context, query, ticketStatus
 		  JOIN movies m ON m.id = sch.movie_id
 		  JOIN screens scr ON scr.id = sch.screen_id
 		 WHERE r.status IN ('confirmed', 'used')
-		   AND (?='' OR date(sch.start_at,'+9 hours')=?) AND (? = '' OR r.reservation_no LIKE ? OR r.customer_name LIKE ? OR r.customer_email LIKE ? OR r.customer_tel LIKE ?)
+		   AND (?='' OR date(sch.start_at,'+9 hours')=?) AND (? = '' OR r.reservation_no LIKE ? OR r.customer_name LIKE ? OR r.customer_email LIKE ? OR r.customer_tel LIKE ?
+		        OR EXISTS(SELECT 1 FROM ticket_issues ti WHERE ti.reservation_id = r.id AND ti.issue_no LIKE ?))
 		) WHERE (? = ''
-		     OR (? = 'none' AND has_active = 0)
+		     OR (? = 'none' AND issue_count = 0)
+		     OR (? = 'voided' AND has_active = 0 AND issue_count > 0)
 		     OR (? = 'issued' AND has_active = 1 AND issue_count = 1)
 		     OR (? = 'reissued' AND has_active = 1 AND issue_count > 1))
 `
-	args := []any{date, date, query, like, like, like, like, ticketStatus, ticketStatus, ticketStatus, ticketStatus}
+	args := []any{date, date, query, like, like, like, like, like, ticketStatus, ticketStatus, ticketStatus, ticketStatus, ticketStatus}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return result, err
@@ -294,8 +296,10 @@ func (s *reservationStore) AdminTickets(ctx context.Context, query, ticketStatus
 			return result, err
 		}
 		switch {
-		case !hasActive:
+		case item.IssueCount == 0:
 			item.TicketStatus = "none"
+		case !hasActive:
+			item.TicketStatus = "voided"
 		case item.IssueCount > 1:
 			item.TicketStatus = "reissued"
 		default:
