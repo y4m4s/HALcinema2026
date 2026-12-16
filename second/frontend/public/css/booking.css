@@ -1156,48 +1156,45 @@
   padding: 10px 12px;
 }
 
+.booking-member-step .booking-panel-head,
+.booking-member-step .booking-step-body {
+  max-width: 680px;
+}
+
+.account-panel-member .account-lead {
+  overflow-wrap: anywhere;
+}
+
 .account-member-card {
-  display: grid;
-  gap: 10px;
+  margin: 0;
   border: 1px solid var(--border);
   background: rgba(8, 13, 24, 0.45);
-  padding: 18px;
+  text-align: left;
 }
 
-.account-panel-member .account-member-card {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1px;
-  background: var(--border);
-  padding: 1px;
-}
-
-.account-member-card div {
+.account-member-card > div {
   display: grid;
-  grid-template-columns: 120px minmax(0, 1fr);
-  gap: 14px;
+  grid-template-columns: 8rem minmax(0, 1fr);
   align-items: baseline;
+  gap: 16px;
+  padding: 15px 20px;
 }
 
-.account-panel-member .account-member-card div {
-  grid-template-columns: 1fr;
-  align-content: center;
-  gap: 8px;
-  min-width: 0;
-  min-height: 92px;
-  background: rgba(8, 13, 24, 0.62);
-  padding: 16px;
-  text-align: center;
+.account-member-card > div + div {
+  border-top: 1px solid var(--border);
 }
 
-.account-member-card span {
+.account-member-card dt {
   color: var(--text3);
-  font-size: 12px;
+  font-size: 13px;
 }
 
-.account-member-card strong {
+.account-member-card dd {
+  margin: 0;
   color: #edf4ff;
   font-size: 15px;
   font-weight: 600;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
@@ -2015,15 +2012,6 @@
     width: 100%;
   }
 
-  .account-member-card div {
-    grid-template-columns: 1fr;
-    gap: 4px;
-  }
-
-  .account-panel-member .account-member-card {
-    grid-template-columns: 1fr;
-  }
-
   .account-promo {
     grid-template-columns: 1fr;
     min-height: 0;
@@ -2115,6 +2103,12 @@
 }
 
 @media (max-width: 640px) {
+  .account-member-card > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding: 12px 14px;
+  }
+
   .booking-page {
     padding: calc(var(--nav-h) + 2rem) 16px 56px;
   }
