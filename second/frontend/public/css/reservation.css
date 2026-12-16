@@ -225,3 +225,44 @@
     font-size: 16px;
   }
 }
+
+.reservation-shell [hidden] { display: none; }
+.reservation-shell > *, .reservation-detail-head > div { min-width: 0; overflow-wrap: anywhere; }
+.reservation-detail-actions { flex-wrap: wrap; }
+.reservation-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 20px 0;
+}
+.reservation-list-entry {
+  border: 1px solid var(--border);
+  background: var(--bg2);
+}
+.reservation-list-entry .reservation-ticket-actions {
+  padding: 0 16px 16px;
+  margin-top: 0;
+}
+.reservation-ticket-actions button { flex: 1 1 auto; min-height: 44px; }
+.reservation-ticket-actions button[data-ticket-action="qr"] {
+  color: white;
+  background: #275f90;
+}
+.reservation-ticket-actions button[data-ticket-action="qr"]:hover { background: #3575ac; }
+.reservation-list-item {
+  display: grid;
+  width: 100%;
+  gap: 6px;
+  text-align: left;
+  padding: 16px;
+  border: 0;
+  background: transparent;
+  color: var(--text2);
+  font: inherit;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.reservation-list-item:is(:hover, :focus-visible) { border-color: var(--accent2); background: var(--bg3); }
+.reservation-list-item strong { color: var(--text); font-size: 18px; }
+.reservation-list-item b { color: var(--accent2); justify-self: end; }

@@ -1,7 +1,7 @@
 /* eslint-disable */
 // @ts-nocheck
 import { escapeHtml, formatYen } from '../components/booking/utils'
-import { requestJSON } from './member-session'
+import { requestJSON, getAuthHeaders, readMemberSession, MEMBER_SESSION_CHANGE_EVENT } from './member-session'
 import { closeTicketDialogs, openTicketDialog } from '../ticket/ticketModal'
 import { downloadTicketPdf } from '../ticket/ticketPdf'
 
@@ -15,6 +15,85 @@ export function runReservation() {
   const lookupAbort = new AbortController()
   // 照会結果ごとの世代。戻る操作や新しい照会で増やし、前の結果のチケット応答を捨てる。
   let resultGeneration = 0
+
+  const memberBack = shell.querySelector('[data-member-list]')
+  const loginHelp = shell.querySelector('[data-member-login]')
+  let token = readMemberSession()?.token
+
+  function resetView(showResult) {
+    resultGeneration += 1
+    closeTicketDialogs()
+    resultRoot.innerHTML = ''
+    shell.classList.toggle('has-result', showResult)
+    memberBack.hidden = !token
+    loginHelp.hidden = Boolean(token)
+    setLoading(false)
+    return resultGeneration
+  }
+
+  function syncSession() {
+    const next = readMemberSession()?.token
+    if (token === next) return
+    token = next
+    form.reset()
+    if (token) void showMemberReservations('', true)
+    else resetView(false)
+  }
+
+  async function showMemberReservations(no = '', openSingle = false) {
+    if (!token) return
+    const generation = resetView(true)
+    const current = () => !disposed && generation === resultGeneration && token === readMemberSession()?.token
+    resultRoot.innerHTML = '<p class="reservation-message" role="status">予約情報を読み込んでいます…</p>'
+    try {
+      const path = no ? '/api/members/reservations/' + encodeURIComponent(no) : '/api/members/reservations?period=all'
+      const data = await requestJSON(path, { headers: getAuthHeaders(token), signal: lookupAbort.signal, cache: 'no-store' })
+      if (!current()) return
+      if (no) {
+        renderReservation(data, true)
+        bindTicketActions({ reservationId: no }, token)
+        resultRoot.querySelector('[data-reservation-back]').onclick = () => showMemberReservations()
+      } else {
+        const items = data.reservations
+        if (openSingle && items.length === 1) return showMemberReservations(items[0].reservationId)
+        resultRoot.innerHTML = `
+          <section class="reservation-detail-panel">
+            <div class="booking-panel-head"><span>MY RESERVATIONS</span><h2>ご予約一覧</h2></div>
+            <p class="reservation-help">${items.length ? '最近の予約を最大50件表示しています。予約を選ぶと詳細を確認できます。' : 'この会員アカウントでの予約はありません。'}</p>
+            <div class="reservation-list">
+              ${items.map(item => `
+                <article class="reservation-list-entry">
+                <button type="button" class="reservation-list-item">
+                  <span>${escapeHtml(dateLabel(item.date))} ${escapeHtml(item.start)}〜${escapeHtml(item.end)}</span>
+                  <strong>${escapeHtml(item.movieTitle)}</strong>
+                  <span>${escapeHtml(item.screen)} ${escapeHtml(item.seats || '—')}</span>
+                  <span>${escapeHtml(item.reservationId)} ／ ${escapeHtml(statusLabel(item.status))}</span>
+                  <b>詳細を見る ›</b>
+                </button>
+                ${ticketActions(item.status)}
+                </article>`).join('')}
+            </div>
+            <button class="btn-ghost" type="button" data-guest>ゲスト購入分を確認する</button>
+          </section>`
+        resultRoot.querySelectorAll('.reservation-list-entry').forEach((entry, i) => {
+          const { reservationId } = items[i]
+          entry.querySelector('.reservation-list-item').onclick = () => showMemberReservations(reservationId)
+          bindTicketActions({ reservationId }, token, entry)
+        })
+        resultRoot.querySelector('[data-guest]').onclick = () => resetView(false)
+      }
+    } catch (error) {
+      if (!current()) return
+      renderError(error instanceof Error ? error.message : '予約情報を取得できませんでした。')
+      resultRoot.insertAdjacentHTML('beforeend', '<button class="btn-ghost" type="button" data-retry>一覧を再読み込み</button><button class="btn-ghost" type="button" data-guest>ゲスト購入分を確認する</button>')
+      resultRoot.querySelector('[data-retry]').onclick = () => showMemberReservations()
+      resultRoot.querySelector('[data-guest]').onclick = () => resetView(false)
+    }
+  }
+
+  window.addEventListener(MEMBER_SESSION_CHANGE_EVENT, syncSession, { signal: lookupAbort.signal })
+  memberBack.addEventListener('click', () => showMemberReservations(), { signal: lookupAbort.signal })
+  if (token) void showMemberReservations('', true)
 
   form.addEventListener('input', function (event) {
     const target = event.target instanceof HTMLInputElement ? event.target : null
@@ -47,7 +126,7 @@ export function runReservation() {
     }
 
     setLoading(true)
-    resultGeneration += 1
+    const generation = ++resultGeneration
     closeTicketDialogs()
     resultRoot.innerHTML = ''
 
@@ -58,7 +137,7 @@ export function runReservation() {
         body: JSON.stringify({ reservationId, email, tel }),
         signal: lookupAbort.signal,
       })
-      if (disposed) return
+      if (disposed || generation !== resultGeneration) return
       renderReservation(result)
       bindTicketActions({ reservationId, email, tel })
       resultRoot.querySelector('[data-reservation-back]')?.addEventListener('click', () => {
@@ -70,15 +149,15 @@ export function runReservation() {
       shell?.classList.add('has-result')
 
     } catch (error) {
-      if (disposed) return
+      if (disposed || generation !== resultGeneration) return
       renderError(error instanceof Error ? error.message : '予約情報の確認に失敗しました。')
       shell?.classList.remove('has-result')
     } finally {
-      if (!disposed) setLoading(false)
+      if (!disposed && generation === resultGeneration) setLoading(false)
     }
   })
 
-  function renderReservation(reservation) {
+  function renderReservation(reservation, member = false) {
     const seats = Array.isArray(reservation.seats) ? reservation.seats : []
     const tickets = Array.isArray(reservation.tickets) ? reservation.tickets : []
     const surcharge = reservation.surcharge || {}
@@ -93,7 +172,7 @@ export function runReservation() {
             <h2>${escapeHtml(reservation.movieTitle || '-')}</h2>
           </div>
           <div class="reservation-detail-actions">
-            <button type="button" class="reservation-back btn-ghost" data-reservation-back>別の予約を確認する</button>
+            <button type="button" class="reservation-back btn-ghost" data-reservation-back>${member ? '予約一覧に戻る' : '別の予約を確認する'}</button>
             <strong>${escapeHtml(statusLabel(reservation.status))}</strong>
           </div>
           </div>
@@ -130,30 +209,37 @@ export function runReservation() {
             <strong>${formatYen(payment.amount)}</strong>
           </div>
         </div>
-        ${reservation.status === 'confirmed' || reservation.status === 'used' ? `
-          <div class="member-history-ticket reservation-ticket-actions">
-            <button type="button" data-ticket-action="qr">QRコードを表示</button>
-            ${reservation.status === 'confirmed' ? '<button type="button" data-ticket-action="pdf">チケットをPDFで発券</button>' : ''}
-            <p class="member-history-ticket__error" data-ticket-error role="alert" hidden></p>
-          </div>
-        ` : ''}
+        ${ticketActions(reservation.status)}
       </section>
     `
   }
 
-  // 予約照会と同じ本人確認情報でチケットを取得（未発券なら初回発券）する。
-  function bindTicketActions(identity) {
-    const buttons = Array.from(resultRoot.querySelectorAll('[data-ticket-action]'))
-    const error = resultRoot.querySelector('[data-ticket-error]')
+  function ticketActions(status) {
+    if (status !== 'confirmed' && status !== 'used') return ''
+    return `
+      <div class="member-history-ticket reservation-ticket-actions">
+        <button type="button" data-ticket-action="qr">QRコードを表示</button>
+        ${status === 'confirmed' ? '<button type="button" data-ticket-action="pdf">チケットをPDFで発券</button>' : ''}
+        <p class="member-history-ticket__error" data-ticket-error role="alert" hidden></p>
+      </div>
+    `
+  }
+
+  // 発券はボタン操作時のみ。処理中は別の予約との二重操作も防ぐ。
+  function bindTicketActions(identity, memberToken = '', root = resultRoot) {
+    const buttons = Array.from(root.querySelectorAll('[data-ticket-action]'))
+    const error = root.querySelector('[data-ticket-error]')
     const generation = resultGeneration
     const isCurrent = () => !disposed && generation === resultGeneration
     buttons.forEach((button) => button.addEventListener('click', async () => {
-      buttons.forEach((b) => { b.disabled = true })
+      const actions = resultRoot.querySelectorAll('[data-ticket-action]')
+      actions.forEach((b) => { b.disabled = true })
       if (error) error.hidden = true
       try {
-        const ticket = await requestJSON('/api/reservations/ticket', {
+        const path = memberToken ? '/api/members/reservations/' + encodeURIComponent(identity.reservationId) + '/ticket' : '/api/reservations/ticket'
+        const ticket = await requestJSON(path, {
           method: 'POST',
-          body: JSON.stringify(identity),
+          ...(memberToken ? { headers: getAuthHeaders(memberToken) } : { body: JSON.stringify(identity) }),
           signal: lookupAbort.signal,
         })
         if (!isCurrent()) return
@@ -166,7 +252,7 @@ export function runReservation() {
           error.hidden = false
         }
       } finally {
-        buttons.forEach((b) => { b.disabled = false })
+        actions.forEach((b) => { b.disabled = false })
       }
     }))
   }

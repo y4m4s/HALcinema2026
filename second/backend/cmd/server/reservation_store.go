@@ -1073,6 +1073,11 @@ func (s *reservationStore) Lookup(ctx context.Context, req reservationLookupRequ
 		return reservationLookupResponse{}, err
 	}
 
+	return s.lookupReservation(ctx, req, 0)
+}
+
+// 会員照会は認証済みの会員ID、ゲスト照会は購入時の連絡先で絞り込む。
+func (s *reservationStore) lookupReservation(ctx context.Context, req reservationLookupRequest, memberID int64) (reservationLookupResponse, error) {
 	if err := s.expireStaleSeatHolds(ctx, time.Now().UTC().Format(time.RFC3339)); err != nil {
 		return reservationLookupResponse{}, err
 	}
@@ -1097,11 +1102,12 @@ func (s *reservationStore) Lookup(ctx context.Context, req reservationLookupRequ
 		   LEFT JOIN payments AS p ON p.reservation_id = r.id
 		   LEFT JOIN payment_methods AS pm ON pm.id = p.payment_method_id
 		  WHERE r.reservation_no = ?
-		    AND lower(r.customer_email) = ?
-		    AND r.customer_tel = ?
+		    AND ((? > 0 AND r.member_id = ?) OR
+                 (? = 0 AND lower(r.customer_email) = ? AND r.customer_tel = ?))
 		  ORDER BY p.created_at DESC
 		  LIMIT 1`,
 		req.ReservationID,
+		memberID, memberID, memberID,
 		req.Email,
 		req.Tel,
 	).Scan(
