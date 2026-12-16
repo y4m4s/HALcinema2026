@@ -30,15 +30,17 @@ var (
 )
 
 type ticketIssue struct {
-	IssueNo   string `json:"issueNo"`
-	IssueType string `json:"issueType"`
-	Channel   string `json:"channel"`
-	IssuedBy  string `json:"issuedBy"`
-	Reason    string `json:"reason"`
-	Status    string `json:"status"`
-	IssuedAt  string `json:"issuedAt"`
-	VoidedAt  string `json:"voidedAt,omitempty"`
-	QRPayload string `json:"qrPayload,omitempty"`
+	IssueNo    string `json:"issueNo"`
+	IssueType  string `json:"issueType"`
+	Channel    string `json:"channel,omitempty"`
+	IssuedBy   string `json:"issuedBy,omitempty"`
+	Reason     string `json:"reason,omitempty"`
+	VoidedBy   string `json:"voidedBy,omitempty"`
+	VoidReason string `json:"voidReason,omitempty"`
+	Status     string `json:"status"`
+	IssuedAt   string `json:"issuedAt"`
+	VoidedAt   string `json:"voidedAt,omitempty"`
+	QRPayload  string `json:"qrPayload,omitempty"`
 }
 
 type ticketView struct {
@@ -107,6 +109,13 @@ func (s *reservationStore) migrateTicketIssues(ctx context.Context) error {
 	_, err = s.db.ExecContext(ctx, `CREATE UNIQUE INDEX IF NOT EXISTS idx_ticket_issues_active
 		ON ticket_issues(reservation_id) WHERE status = 'active'`)
 	if err != nil {
+		return err
+	}
+	if _, err = s.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS ticket_voids (
+    issue_id INTEGER PRIMARY KEY REFERENCES ticket_issues(id) ON DELETE CASCADE,
+    admin_id INTEGER NOT NULL,
+    reason TEXT NOT NULL
+);`); err != nil {
 		return err
 	}
 	// 一覧の発券回数・最終発券日時の集計用（全履歴が対象）。
@@ -272,18 +281,33 @@ func (s *reservationStore) AdminIssueTicket(ctx context.Context, no string, admi
 }
 
 // AdminVoidTicket は有効な発券を取り消す（QRコードを無効にする）。
-func (s *reservationStore) AdminVoidTicket(ctx context.Context, no string) (ticketView, error) {
+func (s *reservationStore) AdminVoidTicket(ctx context.Context, no, issueNo string, adminID int64, reason string) (ticketView, error) {
+	reason = strings.TrimSpace(reason)
+	if adminID <= 0 || issueNo == "" || reason == "" || exceedsRunes(reason, maxTicketReasonRunes) || hasControlChars(reason) {
+		return ticketView{}, validationError("取消対象と取消理由（100文字以内）を指定してください。")
+	}
 	id, err := s.reservationIDByNo(ctx, no)
 	if err != nil {
 		return ticketView{}, err
 	}
-	result, err := s.db.ExecContext(ctx, `UPDATE ticket_issues SET status = 'voided', voided_at = ? WHERE reservation_id = ? AND status = 'active'`,
-		time.Now().UTC().Format(time.RFC3339), id)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return ticketView{}, err
 	}
-	if n, _ := result.RowsAffected(); n == 0 {
+	defer tx.Rollback()
+	var issueID int64
+	err = tx.QueryRowContext(ctx, `UPDATE ticket_issues SET status='voided',voided_at=? WHERE reservation_id=? AND issue_no=? AND status='active' AND EXISTS(SELECT 1 FROM reservations WHERE id=? AND status='confirmed') RETURNING id`, time.Now().UTC().Format(time.RFC3339), id, issueNo, id).Scan(&issueID)
+	if errors.Is(err, sql.ErrNoRows) {
 		return ticketView{}, errTicketNotFound
+	}
+	if err != nil {
+		return ticketView{}, err
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO ticket_voids(issue_id,admin_id,reason) VALUES(?,?,?)`, issueID, adminID, reason); err != nil {
+		return ticketView{}, err
+	}
+	if err = tx.Commit(); err != nil {
+		return ticketView{}, err
 	}
 	return s.ticketView(ctx, id, true)
 }
@@ -430,6 +454,9 @@ func (s *reservationStore) ticketView(ctx context.Context, id int64, withHistory
 	for i := range issues {
 		if issues[i].Status == "active" && (view.Status == "confirmed" || view.Status == "used") {
 			active := issues[i]
+			if !withHistory {
+				active = ticketIssue{IssueNo: active.IssueNo, IssueType: active.IssueType, IssuedAt: active.IssuedAt, Status: active.Status, QRPayload: active.QRPayload}
+			}
 			view.Issue = &active
 		}
 		if withHistory {
@@ -443,9 +470,9 @@ func (s *reservationStore) ticketView(ctx context.Context, id int64, withHistory
 }
 
 func (s *reservationStore) ticketIssues(ctx context.Context, reservationID int64) ([]ticketIssue, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT ti.issue_no, ti.issue_type, ti.channel, COALESCE(au.login_id, ''), ti.reason, ti.status, ti.issued_at, COALESCE(ti.voided_at, ''), ti.qr_token
+	rows, err := s.db.QueryContext(ctx, `SELECT ti.issue_no, ti.issue_type, ti.channel, COALESCE(au.login_id, ''), ti.reason, ti.status, ti.issued_at, COALESCE(ti.voided_at, ''), ti.qr_token,COALESCE(va.login_id,CAST(tv.admin_id AS TEXT),''),COALESCE(tv.reason,'')
 		FROM ticket_issues ti LEFT JOIN admin_users au ON au.id = ti.admin_id
-		WHERE ti.reservation_id = ? ORDER BY ti.id DESC`, reservationID)
+		LEFT JOIN ticket_voids tv ON tv.issue_id=ti.id LEFT JOIN admin_users va ON va.id=tv.admin_id WHERE ti.reservation_id = ? ORDER BY ti.id DESC`, reservationID)
 	if err != nil {
 		return nil, err
 	}
@@ -454,7 +481,7 @@ func (s *reservationStore) ticketIssues(ctx context.Context, reservationID int64
 	for rows.Next() {
 		var item ticketIssue
 		var token string
-		if err := rows.Scan(&item.IssueNo, &item.IssueType, &item.Channel, &item.IssuedBy, &item.Reason, &item.Status, &item.IssuedAt, &item.VoidedAt, &token); err != nil {
+		if err := rows.Scan(&item.IssueNo, &item.IssueType, &item.Channel, &item.IssuedBy, &item.Reason, &item.Status, &item.IssuedAt, &item.VoidedAt, &token, &item.VoidedBy, &item.VoidReason); err != nil {
 			return nil, err
 		}
 		if item.Status == "active" {

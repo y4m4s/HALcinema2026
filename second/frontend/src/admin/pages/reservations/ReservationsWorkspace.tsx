@@ -63,7 +63,7 @@ export function ReservationsWorkspace() {
   const seatsLoading = Boolean(scheduleId) && seatData.key !== seatsKey
   const editorOpen = mode !== 'view' || Boolean(selectedNo)
   const editingReservation = mode !== 'view'
-  const canEditSeats = mode === 'create' || (mode === 'edit' && (selected?.status === 'pending' || selected?.status === 'confirmed'))
+  const canEditSeats = mode === 'create' || (mode === 'edit' && !selected?.seatLocked && (selected?.status === 'pending' || selected?.status === 'confirmed'))
   const highlightedSeats = mode === 'view' ? (selectedNo ? scheduleSeats.filter((seat) => seat.reservationNo === selectedNo).map((seat) => seat.code) : []) : seatCodes
   const requiredSeats = meta?.ticketTypes.reduce((sum, item) => sum + (tickets[item.code] || 0) * item.requiredSeats, 0) || 0
 
@@ -256,7 +256,7 @@ export function ReservationsWorkspace() {
           {(mode === 'create' || mode === 'edit') && <form className="reservation-form" onSubmit={saveReservation}>
             {error && <p className="admin-alert admin-alert--error" role="alert">{error}</p>}
             <fieldset disabled={busy}>
-            <div className="reservation-selection-note"><span>{canEditSeats ? `座席 ${seatCodes.length} / ${mode === 'create' ? requiredSeats : selected?.seats.length || 0}席` : '座席変更不可'}</span>
+            <div className="reservation-selection-note"><span>{canEditSeats ? `座席 ${seatCodes.length} / ${mode === 'create' ? requiredSeats : selected?.seats.length || 0}席` : selected?.seatLocked ? '発券済みのため座席変更不可' : '座席変更不可'}</span>
               {canEditSeats && <button type="button" className="admin-link" onClick={() => { mapRef.current?.focus(); mapRef.current?.scrollIntoView({ block: 'start' }) }}>座席図へ</button>}
               <small>{seatCodes.join(' / ') || '座席図から空席を選択してください。'}</small></div>
             <div className="reservation-form-grid">

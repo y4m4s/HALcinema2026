@@ -92,7 +92,17 @@ func registerTicketAdminRoutes(admin *gin.RouterGroup, reservations *reservation
 		c.JSON(http.StatusOK, view)
 	})
 	group.POST("/:no/void", func(c *gin.Context) {
-		view, err := reservations.AdminVoidTicket(c.Request.Context(), c.Param("no"))
+		limitJSONBody(c)
+		var req struct {
+			IssueNo string `json:"issueNo"`
+			Reason  string `json:"reason"`
+		}
+		if c.ShouldBindJSON(&req) != nil {
+			writeAPIError(c, 400, "取消理由を入力してください。")
+			return
+		}
+		admin, _ := c.MustGet("admin").(adminIdentity)
+		view, err := reservations.AdminVoidTicket(c.Request.Context(), c.Param("no"), req.IssueNo, admin.ID, req.Reason)
 		if err != nil {
 			writeTicketError(c, err)
 			return

@@ -43,8 +43,8 @@ export function issueTicket(reservationNo: string, reason: string) {
 }
 
 // POST /api/admin/tickets/{reservationNo}/void
-export function voidTicket(reservationNo: string) {
-  return request<TicketData>(`${idPath(BASE, reservationNo)}/void`, json('POST', {}))
+export function voidTicket(reservationNo: string, issueNo: string, reason: string) {
+  return request<TicketData>(`${idPath(BASE, reservationNo)}/void`, json('POST', { issueNo, reason }))
 }
 
 // POST /api/admin/tickets/verify

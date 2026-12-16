@@ -159,7 +159,11 @@ export function TicketsPage() {
   const onVoid = () => {
     if (!ticket?.issue) return
     if (!window.confirm(`${ticket.reservationNo} の発券を取り消します。QRコードは使えなくなります。よろしいですか？`)) return
-    void runAction(() => voidTicket(ticket.reservationNo), '発券を取り消しました。')
+    const issueNo = ticket.issue.issueNo
+    const note = window.prompt('取消理由を入力してください（必須・100文字以内）')
+    if (note === null) return
+    if (!note.trim() || [...note.trim()].length > 100) { setDetailError('取消理由を1〜100文字で入力してください。'); return }
+    void runAction(() => voidTicket(ticket.reservationNo, issueNo, note.trim()), '発券を取り消しました。')
   }
 
   return (
@@ -276,7 +280,7 @@ export function TicketsPage() {
                         <td>{CHANNEL_LABELS[issue.channel] ?? issue.channel}{issue.issuedBy ? `（${issue.issuedBy}）` : ''}</td>
                         <td>{formatJstDateTime(issue.issuedAt)}</td>
                         <td>{issue.status === 'active' ? '有効' : '無効'}</td>
-                        <td>{issue.reason || '―'}</td>
+                        <td>{issue.reason || '―'}{issue.voidedAt && <div>取消 {formatJstDateTime(issue.voidedAt)} {issue.voidedBy} {issue.voidReason}</div>}</td>
                       </tr>
                     ))}
                   </tbody>

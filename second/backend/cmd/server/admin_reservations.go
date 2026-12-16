@@ -57,6 +57,7 @@ type adminSeat struct {
 }
 
 type adminReservation struct {
+	SeatLocked    bool                      `json:"seatLocked"`
 	ReservationNo string                    `json:"reservationNo"`
 	ScheduleID    int64                     `json:"scheduleId"`
 	Status        string                    `json:"status"`
@@ -489,6 +490,9 @@ func (s *reservationStore) adminReservation(ctx context.Context, no string) (adm
 	if err != nil {
 		return item, err
 	}
+	if err := s.db.QueryRowContext(ctx, seatLockedSQL, id).Scan(&item.SeatLocked); err != nil {
+		return item, err
+	}
 	item.Tickets, err = s.reservationTickets(ctx, id)
 	return item, err
 }
@@ -502,6 +506,8 @@ func validateAdminCustomer(customer reservationCustomer) error {
 	}
 	return nil
 }
+
+const seatLockedSQL = `SELECT EXISTS(SELECT 1 FROM ticket_issues WHERE reservation_id=?1 AND status='active')`
 
 func (s *reservationStore) adminUpdateReservation(ctx context.Context, no string, req adminReservationUpdate) (adminReservation, error) {
 	if !validReservationNo(no) {
@@ -545,6 +551,13 @@ func (s *reservationStore) adminUpdateReservation(ctx context.Context, no string
 		return adminReservation{}, validationError("この予約状態には変更できません。")
 	}
 	if req.Seats != nil {
+		var locked bool
+		if err := tx.QueryRowContext(ctx, seatLockedSQL, id).Scan(&locked); err != nil {
+			return adminReservation{}, err
+		}
+		if locked {
+			return adminReservation{}, validationError("発券済みのため座席を変更できません。先に発券を取り消してください。")
+		}
 		if oldStatus != "pending" && oldStatus != "confirmed" {
 			return adminReservation{}, validationError("この予約の座席は変更できません。")
 		}

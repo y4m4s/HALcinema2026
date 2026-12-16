@@ -12,6 +12,8 @@ export type TicketIssueInfo = {
   reason: string
   status: 'active' | 'voided'
   issuedAt: string
+  voidedBy?: string
+  voidReason?: string
   voidedAt?: string
   qrPayload?: string
 }

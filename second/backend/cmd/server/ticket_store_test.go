@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -61,16 +62,31 @@ func TestTicketIssueReissueAndVerify(t *testing.T) {
 		t.Fatal("new QR must be valid")
 	}
 
+	customer, err := store.GuestTicket(ctx, lookup)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(customer)
+	if err != nil || strings.Contains(string(raw), "issuedBy") || strings.Contains(string(raw), "reason") || strings.Contains(string(raw), "history") {
+		t.Fatal("customer response includes internal metadata")
+	}
+	r, err := store.adminReservation(ctx, lookup.ReservationID)
+	if err != nil || !r.SeatLocked {
+		t.Fatalf("seat lock: %v", err)
+	}
+	if _, err := store.adminUpdateReservation(ctx, lookup.ReservationID, adminReservationUpdate{Customer: r.Customer, Seats: r.Seats}); err == nil || !strings.Contains(err.Error(), "発券済み") {
+		t.Fatalf("seat update: %v", err)
+	}
 	list, err := store.AdminTickets(ctx, lookup.ReservationID, "reissued")
 	if err != nil || len(list) != 1 || list[0].IssueCount != 2 {
 		t.Fatalf("admin list: %+v, %v", list, err)
 	}
 
-	voided, err := store.AdminVoidTicket(ctx, lookup.ReservationID)
-	if err != nil || voided.Issue != nil {
+	voided, err := store.AdminVoidTicket(ctx, lookup.ReservationID, reissued.Issue.IssueNo, 1, "誤発券")
+	if err != nil || voided.Issue != nil || voided.History[0].VoidReason != "誤発券" || voided.History[0].VoidedBy == "" {
 		t.Fatalf("void: %+v, %v", voided.Issue, err)
 	}
-	if _, err := store.AdminVoidTicket(ctx, lookup.ReservationID); !errors.Is(err, errTicketNotFound) {
+	if _, err := store.AdminVoidTicket(ctx, lookup.ReservationID, reissued.Issue.IssueNo, 1, "誤発券"); !errors.Is(err, errTicketNotFound) {
 		t.Fatalf("void twice: %v", err)
 	}
 	if result, _ := store.VerifyTicket(ctx, reissued.Issue.QRPayload); result.Valid {

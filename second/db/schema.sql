@@ -16,6 +16,7 @@ DROP TABLE IF EXISTS member_sessions;
 DROP TABLE IF EXISTS admin_sessions;
 DROP TABLE IF EXISTS admin_audit_log;
 DROP TABLE IF EXISTS admin_users;
+DROP TABLE IF EXISTS ticket_voids;
 DROP TABLE IF EXISTS ticket_issues;
 DROP TABLE IF EXISTS reservation_idempotency_keys;
 DROP TABLE IF EXISTS payments;
@@ -384,6 +385,11 @@ CREATE TABLE ticket_issues (
     status         TEXT    NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'voided')),
     issued_at      TEXT    NOT NULL,
     voided_at      TEXT
+);
+CREATE TABLE IF NOT EXISTS ticket_voids (
+    issue_id INTEGER PRIMARY KEY REFERENCES ticket_issues(id) ON DELETE CASCADE,
+    admin_id INTEGER NOT NULL,
+    reason TEXT NOT NULL
 );
 CREATE UNIQUE INDEX idx_ticket_issues_active ON ticket_issues(reservation_id) WHERE status = 'active';
 CREATE INDEX idx_ticket_issues_reservation ON ticket_issues(reservation_id, issued_at);
