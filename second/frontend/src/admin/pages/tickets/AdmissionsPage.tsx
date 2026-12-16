@@ -164,6 +164,12 @@ function TicketVerifyCard({ onAdmit }: { onAdmit: (date: string) => void }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
+  // 前のQRの文字を選択しておき、次の読み取りで置き換わるようにする。
+  const readyForNextScan = () => {
+    scanner.current?.focus()
+    scanner.current?.select()
+  }
+
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault()
     if (!payload.trim() || busy) return
@@ -178,6 +184,7 @@ function TicketVerifyCard({ onAdmit }: { onAdmit: (date: string) => void }) {
       setError(errorMessage(cause))
     } finally {
       setBusy(false)
+      readyForNextScan()
     }
   }
 
@@ -188,12 +195,13 @@ function TicketVerifyCard({ onAdmit }: { onAdmit: (date: string) => void }) {
     try {
       const entry = await admitTicket(payload.trim())
       setResult(entry)
-      if (entry.valid) { setDone(true); setPayload(''); onAdmit(entry.ticket?.date || todayJst()); scanner.current?.focus() }
+      if (entry.valid) { setDone(true); setPayload(''); onAdmit(entry.ticket?.date || todayJst()) }
     } catch (cause) {
       setResult(null)
       setError(errorMessage(cause))
     } finally {
       setBusy(false)
+      readyForNextScan()
     }
   }
 
