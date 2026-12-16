@@ -8,6 +8,20 @@ import (
 )
 
 func registerReservationRoutes(api *gin.RouterGroup, reservations *reservationStore, members *memberStore) {
+	api.GET("/members/reservations/:no", func(c *gin.Context) {
+		c.Header("Cache-Control", "no-store")
+		member, err := members.MemberByToken(c.Request.Context(), bearerToken(c))
+		if err != nil {
+			writeMemberStoreError(c, err)
+			return
+		}
+		result, err := reservations.lookupReservation(c.Request.Context(), reservationLookupRequest{ReservationID: c.Param("no")}, member.ID)
+		if err != nil {
+			writeReservationStoreError(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, result)
+	})
 	api.GET("/schedules/availability", func(c *gin.Context) {
 		availability, err := reservations.SchedulesAvailability(c.Request.Context())
 		if err != nil {

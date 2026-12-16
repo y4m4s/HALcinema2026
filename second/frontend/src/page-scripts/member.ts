@@ -10,6 +10,8 @@ import {
   requestMemberJSON,
   writeMemberSession,
 } from './member-session'
+import { closeTicketDialogs, openTicketDialog } from '../ticket/ticketModal'
+import { downloadTicketPdf, ticketNotice } from '../ticket/ticketPdf'
 
 const INPUT_LIMITS = {
   name: 40,
@@ -31,6 +33,8 @@ export function runMember() {
   const root = document.getElementById('member-root')
   if (!root) return
   let disposed = false
+  // ログアウト・再ログインで増やす。要求した時点の世代と会員でなければ、応答を表示しない。
+  let ticketGeneration = 0
 
   // 予約確認ページの案内リンクから ?tab=history で開かれたときは履歴タブから始める
   const requestedTab =
@@ -44,6 +48,8 @@ export function runMember() {
     login: createLoginState(),
     register: createRegisterState(),
     history: createHistoryState(),
+    // チケット発券（QR表示・PDF）の処理中の予約番号とエラー
+    ticket: { loadingNo: '', errorNo: '', error: '' },
   }
 
   root.addEventListener('submit', onSubmit)
@@ -137,6 +143,12 @@ export function runMember() {
       state.history.filter = nextFilter
       state.history.loaded = false
       void loadReservationHistory()
+      return
+    }
+
+    const ticketButton = target.closest('[data-ticket-action]')
+    if (ticketButton) {
+      void handleTicketAction(ticketButton.dataset.ticketAction, ticketButton.dataset.reservationNo || '')
       return
     }
 
@@ -319,6 +331,7 @@ export function runMember() {
     state.login = createLoginState()
     state.register = createRegisterState()
     state.history = createHistoryState()
+    resetTicketState()
     render()
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
     await logoutPromise
@@ -339,7 +352,41 @@ export function runMember() {
     state.login = createLoginState()
     state.register = createRegisterState()
     state.history = createHistoryState()
+    resetTicketState()
     writeMemberSession(state.session)
+    render()
+  }
+
+  // 会員本人の予約についてチケットを取得（未発券なら初回発券）し、QR表示かPDF出力を行う。
+  // 進行中のチケット要求を無効にし、開いているチケット画面も閉じる（前の会員のQRを残さない）。
+  function resetTicketState() {
+    ticketGeneration += 1
+    state.ticket = { loadingNo: '', errorNo: '', error: '' }
+    closeTicketDialogs()
+  }
+
+  async function handleTicketAction(action, reservationNo) {
+    const token = state.session?.token
+    if (!token || !reservationNo || state.ticket.loadingNo) return
+    const generation = ticketGeneration
+    const isCurrent = () => !disposed && generation === ticketGeneration && state.session?.token === token
+    state.ticket = { loadingNo: reservationNo, errorNo: '', error: '' }
+    render()
+    try {
+      const refresh = () => requestMemberJSON(`/api/members/reservations/${encodeURIComponent(reservationNo)}/ticket`, {
+        method: 'POST',
+        headers: getAuthHeaders(token),
+      })
+      const ticket = await refresh()
+      if (!isCurrent()) return
+      if (action === 'pdf') await downloadTicketPdf(ticket, isCurrent)
+      else await openTicketDialog(ticket, isCurrent, refresh)
+      if (!isCurrent()) return
+      state.ticket = { loadingNo: '', errorNo: '', error: '' }
+    } catch (error) {
+      if (!isCurrent()) return
+      state.ticket = { loadingNo: '', errorNo: reservationNo, error: getRequestErrorMessage(error) }
+    }
     render()
   }
 
@@ -614,7 +661,24 @@ export function runMember() {
           <div><dt>合計</dt><dd>${formatYen(item.amount)}</dd></div>
           ${item.status === 'pending' && item.paymentDueAt ? `<div class="member-history-due"><dt>支払期限</dt><dd>${escapeHtml(formatPaymentDue(item.paymentDueAt))}</dd></div>` : ''}
         </dl>
+        ${renderTicketActions(item)}
       </article>
+    `
+  }
+
+  function renderTicketActions(item) {
+    const notice = ticketNotice(item)
+    if (notice) return `<p class="member-history-ticket">${escapeHtml(notice)}</p>`
+    if (item.status !== 'confirmed' && item.status !== 'used') return ''
+    const no = escapeAttr(item.reservationId || '')
+    const loading = state.ticket.loadingNo === item.reservationId
+    const error = state.ticket.errorNo === item.reservationId ? state.ticket.error : ''
+    return `
+      <div class="member-history-ticket">
+        <button type="button" data-ticket-action="qr" data-reservation-no="${no}" ${loading ? 'disabled' : ''}>${loading ? '読み込み中…' : 'QRコードを表示'}</button>
+        ${item.status === 'confirmed' ? `<button type="button" data-ticket-action="pdf" data-reservation-no="${no}" ${loading ? 'disabled' : ''}>チケットをPDFで発券</button>` : ''}
+        ${error ? `<p class="member-history-ticket__error" role="alert">${escapeHtml(error)}</p>` : ''}
+      </div>
     `
   }
 
@@ -680,6 +744,8 @@ export function runMember() {
     root.removeEventListener('keydown', onKeyDown)
     document.removeEventListener('click', onDocumentClick)
     document.removeEventListener('focusin', onDocumentFocusIn)
+    ticketGeneration += 1
+    closeTicketDialogs()
   }
 }
 

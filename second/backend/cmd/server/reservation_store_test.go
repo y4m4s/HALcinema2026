@@ -1543,3 +1543,45 @@ func newFixtureReservationStore(db *sql.DB) (*reservationStore, error) {
 	store.bookingNow = func() time.Time { return time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC) }
 	return store, nil
 }
+
+func TestMemberReservationDetails(t *testing.T) {
+	store, db := newTestReservationStore(t)
+	members := &memberStore{db: db}
+	ctx := context.Background()
+	owner, token, err := members.Register(ctx, memberRegisterRequest{Name: "予約者", NameKana: "よやくしゃ", Email: "owner@example.com", Tel: "09012345678", Password: "password123"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, other, err := members.Register(ctx, memberRegisterRequest{Name: "別会員", NameKana: "べつかいいん", Email: "other@example.com", Tel: "09012345679", Password: "password123"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lookup := createTicketTestReservation(t, store, "member-detail-0001")
+	router := gin.New()
+	registerReservationRoutes(router.Group("/api"), store, members)
+	check := func(key string, want int) {
+		t.Helper()
+		req := httptest.NewRequest("GET", "/api/members/reservations/"+lookup.ReservationID, nil)
+		if key != "" {
+			req.Header.Set("Authorization", "Bearer "+key)
+		}
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		if w.Code != want {
+			t.Fatalf("status %d want %d: %s", w.Code, want, w.Body.String())
+		}
+		if want == 200 {
+			var detail reservationLookupResponse
+			if err := json.Unmarshal(w.Body.Bytes(), &detail); err != nil || detail.ReservationID != lookup.ReservationID || len(detail.Seats) != 1 || len(detail.Tickets) != 1 {
+				t.Fatalf("detail: %+v %v", detail, err)
+			}
+		}
+	}
+	check(token, 404)
+	if _, err = db.Exec("UPDATE reservations SET member_id=? WHERE reservation_no=?", owner.ID, lookup.ReservationID); err != nil {
+		t.Fatal(err)
+	}
+	check("", 401)
+	check(other, 404)
+	check(token, 200)
+}

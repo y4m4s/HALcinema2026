@@ -82,6 +82,7 @@ type memberResponse struct {
 }
 
 type memberReservationHistoryItem struct {
+	TicketState   string `json:"ticketState"`
 	ReservationID string `json:"reservationId"`
 	Status        string `json:"status"`
 	ReservedAt    string `json:"reservedAt"`
@@ -382,7 +383,7 @@ func (s *memberStore) ReservationHistory(ctx context.Context, memberID int64, pe
 
 	query := fmt.Sprintf(
 		`SELECT r.reservation_no,
-		        CASE WHEN r.status = 'pending' AND r.seat_hold_expires_at <= ? THEN 'expired' ELSE r.status END,
+		        CASE WHEN r.status = 'pending' AND r.seat_hold_expires_at <= ? THEN 'expired' ELSE r.status END, `+ticketStateSQL+`,
 		        r.created_at,
 		        m.title,
 		        sch.start_at,
@@ -427,7 +428,7 @@ func (s *memberStore) ReservationHistory(ctx context.Context, memberID int64, pe
 		var startAt, endAt string
 		if err := rows.Scan(
 			&item.ReservationID,
-			&item.Status,
+			&item.Status, &item.TicketState,
 			&item.ReservedAt,
 			&item.MovieTitle,
 			&startAt,

@@ -133,6 +133,7 @@ type reservationLookupRequest struct {
 }
 
 type reservationLookupResponse struct {
+	TicketState   string                     `json:"ticketState"`
 	ReservationID string                     `json:"reservationId"`
 	Status        string                     `json:"status"`
 	MovieTitle    string                     `json:"movieTitle"`
@@ -281,6 +282,9 @@ func (s *reservationStore) init(ctx context.Context) error {
 		return err
 	}
 	if err := s.migrateReservationSeatHistory(ctx); err != nil {
+		return err
+	}
+	if err := s.migrateTicketIssues(ctx); err != nil {
 		return err
 	}
 	if _, err := newMovieStore(s.db); err != nil {
@@ -1072,6 +1076,11 @@ func (s *reservationStore) Lookup(ctx context.Context, req reservationLookupRequ
 		return reservationLookupResponse{}, err
 	}
 
+	return s.lookupReservation(ctx, req, 0)
+}
+
+// 会員照会は認証済みの会員ID、ゲスト照会は購入時の連絡先で絞り込む。
+func (s *reservationStore) lookupReservation(ctx context.Context, req reservationLookupRequest, memberID int64) (reservationLookupResponse, error) {
 	if err := s.expireStaleSeatHolds(ctx, time.Now().UTC().Format(time.RFC3339)); err != nil {
 		return reservationLookupResponse{}, err
 	}
@@ -1087,7 +1096,7 @@ func (s *reservationStore) Lookup(ctx context.Context, req reservationLookupRequ
 	)
 	err := s.db.QueryRowContext(
 		ctx,
-		`SELECT r.id, r.reservation_no, r.status, r.customer_name, r.customer_email, r.customer_tel,
+		`SELECT r.id, r.reservation_no, r.status, `+ticketStateSQL+`, r.customer_name, r.customer_email, r.customer_tel,
 		        sch.start_at, sch.end_at, m.title, scr.name, r.surcharge_unit_price, r.discount_amount,
 		        COALESCE(pm.name, ''), COALESCE(p.status, ''), COALESCE(p.amount, 0), COALESCE(p.payment_due_at, '')
 		   FROM reservations AS r
@@ -1097,17 +1106,18 @@ func (s *reservationStore) Lookup(ctx context.Context, req reservationLookupRequ
 		   LEFT JOIN payments AS p ON p.reservation_id = r.id
 		   LEFT JOIN payment_methods AS pm ON pm.id = p.payment_method_id
 		  WHERE r.reservation_no = ?
-		    AND lower(r.customer_email) = ?
-		    AND r.customer_tel = ?
+		    AND ((? > 0 AND r.member_id = ?) OR
+                 (? = 0 AND lower(r.customer_email) = ? AND r.customer_tel = ?))
 		  ORDER BY p.created_at DESC
 		  LIMIT 1`,
 		req.ReservationID,
+		memberID, memberID, memberID,
 		req.Email,
 		req.Tel,
 	).Scan(
 		&reservationID,
 		&response.ReservationID,
-		&response.Status,
+		&response.Status, &response.TicketState,
 		&response.Customer.Name,
 		&response.Customer.Email,
 		&response.Customer.Tel,
