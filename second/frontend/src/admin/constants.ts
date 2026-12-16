@@ -7,6 +7,7 @@ export const ADMIN_SCREEN_NAMES = {
   scheduleEdit: 'スケジュール編集画面',
   reservations: '座席予約管理',
   tickets: 'チケット発券管理',
+  admissions: '入場管理',
 } as const
 
 export const STATUS_OPTIONS: { value: MovieStatus; label: string; en: string }[] = [

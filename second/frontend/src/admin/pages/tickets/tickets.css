@@ -102,3 +102,19 @@
 }
 .ticket-seat-targets label { display: flex; align-items: center; gap: 6px; }
 .ticket-seat-targets small { width: 100%; color: var(--text2); }
+
+.admission-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.admission-panel { min-width: 0; padding: clamp(14px, 2vw, 24px); }
+.admission-tools, .admission-tools label { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.admission-tools { margin-bottom: 12px; }
+.admission-tools h2 { margin: 0 auto 0 0; font-size: 16px; color: white; }
+.admission-tools .admin-input { width: auto; max-width: 100%; }
+.admission-tools small { color: var(--text2); }
+.admission-scroll { overflow: auto; max-height: 440px; margin-top: 14px; }
+.admission-scroll tr.is-selected td { background: rgba(74,159,212,.15); }
+.admission-scroll td { overflow-wrap: anywhere; }
+.admission-scroll th { position: sticky; top: 0; background: var(--bg2); }
+.admission-scroll progress { width: 80px; accent-color: var(--accent2); }
+.admission-scroll .admin-link { text-align: left; }
+.admission-page .ticket-admin__verify-result { gap: 10px; font-size: 15px; }
+.admission-page .ticket-admin__verify-result button { order: 1; justify-self: start; }

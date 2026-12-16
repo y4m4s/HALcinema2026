@@ -110,6 +110,7 @@ func registerAdminRoutes(api *gin.RouterGroup, auth *adminAuth, reservations *re
 	registerSalesAdminRoutes(admin, sales)
 	registerScheduleAdminRoutes(admin, schedules)
 	registerTicketAdminRoutes(admin, reservations)
+	registerAdmissionRoutes(admin, reservations)
 }
 
 func serveFrontend(c *gin.Context, frontendDist string) {

@@ -3,15 +3,15 @@ import { AdminLayout } from '../../components/AdminLayout'
 import { ADMIN_SCREEN_NAMES } from '../../constants'
 import { formatJstDateTime, formatJstShowtime } from '../../format'
 import {
-  admitTicket, getTicket, issueTicket, listTickets, verifyTicket, voidTicket,
-  type AdminTicketListItem, type TicketStatusFilter, type TicketVerifyResult,
+  getTicket, issueTicket, listTickets, voidTicket,
+  type AdminTicketListItem, type TicketStatusFilter,
 } from '../../api/tickets'
 import {
   checkTicketVersion, downloadTicketPdf, formatTicketDate, ticketLinesLabel, ticketQRDataURL, type TicketData,
 } from '../../../ticket/ticketPdf'
 import './tickets.css'
 
-// チケット発券管理（四次開発）。予約を検索して窓口発券・再発券・取消・PDF出力・QR照合を行う。
+// チケット発券管理（四次開発）。予約を検索して窓口発券・再発券・取消・PDF出力を行う。
 
 const FILTERS: { value: TicketStatusFilter; label: string }[] = [
   { value: '', label: 'すべて' },
@@ -196,7 +196,7 @@ export function TicketsPage() {
   }
 
   return (
-    <AdminLayout active="tickets" eyebrow="ADMIN / TICKETS" title={ADMIN_SCREEN_NAMES.tickets}>
+    <AdminLayout active="tickets" eyebrow="ADMIN / TICKETS" title={ADMIN_SCREEN_NAMES.tickets} actions={<a className="admin-btn admin-btn--primary" href="/admin/admissions">入場管理へ</a>}>
       <div className="ticket-admin">
         <section className="admin-card ticket-admin__list" aria-labelledby="ticket-list-title">
           <h2 id="ticket-list-title" className="ticket-admin__heading">予約検索</h2>
@@ -339,73 +339,7 @@ export function TicketsPage() {
           )}
         </section>
 
-        <TicketVerifyCard onAdmit={() => { setListReload(n => n + 1); setDetailReload(n => n + 1); setTargets([]) }} />
       </div>
     </AdminLayout>
-  )
-}
-
-function TicketVerifyCard({ onAdmit }: { onAdmit: () => void }) {
-  const [payload, setPayload] = useState('')
-  const [done, setDone] = useState(false)
-  const [result, setResult] = useState<TicketVerifyResult | null>(null)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  const onSubmit = async (event: FormEvent) => {
-    event.preventDefault()
-    if (!payload.trim() || busy) return
-    setBusy(true)
-    setDone(false)
-    setResult(null)
-    setError('')
-    try {
-      setResult(await verifyTicket(payload.trim()))
-    } catch (cause) {
-      setResult(null)
-      setError(errorMessage(cause))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const confirmEntry = async () => {
-    if (busy || done || !result?.valid) return
-    setBusy(true)
-    setError('')
-    try {
-      const entry = await admitTicket(payload.trim())
-      setResult(entry)
-      if (entry.valid) { setDone(true); setPayload(''); onAdmit() }
-    } catch (cause) {
-      setResult(null)
-      setError(errorMessage(cause))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <section className="admin-card ticket-admin__verify"  aria-labelledby="ticket-verify-title">
-      <h2 id="ticket-verify-title" className="ticket-admin__heading">QRコード照合</h2>
-      <p className="ticket-admin__hint">入場は上映開始15分前から上映終了までです。照合後、座席と券種を確認して入場を確定してください。</p>
-      <form className="ticket-admin__verify-form" onSubmit={onSubmit}>
-        <input className="admin-input admin-input--mono" value={payload} maxLength={120} placeholder="HALCINEMA-TICKET:T0000000001:..." readOnly={busy} onChange={(event) => { setPayload(event.target.value); setResult(null); setError('') }} />
-        <button type="submit" className="admin-btn admin-btn--primary" disabled={busy || !payload.trim()}>照合する</button>
-      </form>
-      {error && <p className="admin-alert admin-alert--error">{error}</p>}
-      {result && (
-        <div className={`ticket-admin__verify-result ${result.valid ? 'is-valid' : 'is-invalid'}`} role="status">
-          {result.valid && !done && <button type="button" className="admin-btn admin-btn--primary" disabled={busy}
-            onClick={() => void confirmEntry()}>{result.seat} の入場を確定</button>}
-          <strong>{result.valid ? '✓ ' : '✕ '}{result.message}</strong>
-          {result.ticket && <span>{result.ticket.reservationNo} / {result.ticket.movieTitle} / {formatTicketDate(result.ticket.date)} {result.ticket.start} / {result.ticket.screen} / 座席 {result.seat || result.ticket.seats.join(' ')}</span>}
-          {result.ticket && result.seat && <span>
-            券種 {result.ticket.seatTypes[result.seat]} ／ {result.ticket.paymentStatus === 'paid' ? '支払済み' : '支払状況を確認してください'}
-            {' ／ '}入場済み {Object.keys(result.ticket.admitted ?? {}).length} / {result.ticket.seats.length}席
-          </span>}
-        </div>
-      )}
-    </section>
   )
 }

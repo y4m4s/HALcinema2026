@@ -147,6 +147,9 @@ func (s *reservationStore) migrateTicketIssues(ctx context.Context) error {
 );`); err != nil {
 		return err
 	}
+	if err := s.migrateAdmissionHistory(ctx); err != nil {
+		return err
+	}
 	// 一覧の発券回数・最終発券日時の集計用（全履歴が対象）。
 	_, err = s.db.ExecContext(ctx, `CREATE INDEX IF NOT EXISTS idx_ticket_issues_reservation
 		ON ticket_issues(reservation_id, issued_at)`)

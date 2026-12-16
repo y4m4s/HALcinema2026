@@ -17,6 +17,7 @@ DROP TABLE IF EXISTS admin_sessions;
 DROP TABLE IF EXISTS admin_audit_log;
 DROP TABLE IF EXISTS admin_users;
 DROP TABLE IF EXISTS ticket_seat_sources;
+DROP TABLE IF EXISTS admission_history;
 DROP TABLE IF EXISTS ticket_admissions;
 DROP TABLE IF EXISTS ticket_voids;
 DROP TABLE IF EXISTS ticket_issues;
@@ -402,6 +403,23 @@ CREATE TABLE IF NOT EXISTS ticket_admissions (
     admitted_at TEXT NOT NULL,
     PRIMARY KEY(reservation_id,seat_code)
 );
+CREATE TABLE IF NOT EXISTS admission_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    reservation_id INTEGER NOT NULL REFERENCES reservations(id) ON DELETE RESTRICT,
+    seat_code TEXT NOT NULL,
+    issue_no TEXT NOT NULL,
+    admin_id INTEGER NOT NULL,
+    admitted_at TEXT NOT NULL,
+    corrected_at TEXT,
+    corrected_by INTEGER,
+    reason TEXT NOT NULL DEFAULT ''
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_current_admission ON admission_history(reservation_id,seat_code) WHERE corrected_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_admission_reservation ON admission_history(reservation_id);
+CREATE TRIGGER IF NOT EXISTS log_ticket_admission AFTER INSERT ON ticket_admissions BEGIN
+    INSERT INTO admission_history(reservation_id,seat_code,issue_no,admin_id,admitted_at)
+    VALUES(NEW.reservation_id,NEW.seat_code,NEW.issue_no,NEW.admin_id,NEW.admitted_at);
+END;
 CREATE TABLE IF NOT EXISTS ticket_voids (
     issue_id INTEGER PRIMARY KEY REFERENCES ticket_issues(id) ON DELETE CASCADE,
     admin_id INTEGER NOT NULL,
