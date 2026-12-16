@@ -82,8 +82,8 @@ func TestTicketIssueReissueAndVerify(t *testing.T) {
 	if _, err := store.adminUpdateReservation(ctx, lookup.ReservationID, adminReservationUpdate{Customer: r.Customer, Seats: r.Seats}); err == nil || !strings.Contains(err.Error(), "発券済み") {
 		t.Fatalf("seat update: %v", err)
 	}
-	list, err := store.AdminTickets(ctx, lookup.ReservationID, "reissued")
-	if err != nil || len(list) != 1 || list[0].IssueCount != 2 {
+	list, err := store.AdminTickets(ctx, lookup.ReservationID, "reissued", testShowDate, 1)
+	if err != nil || list.Total != 1 || len(list.Items) != 1 || list.Items[0].IssueCount != 2 {
 		t.Fatalf("admin list: %+v, %v", list, err)
 	}
 
@@ -192,5 +192,24 @@ func TestTicketSeatAdmission(t *testing.T) {
 	final, err := s.AdminTicket(ctx, req.ReservationID)
 	if err != nil || final.Status != "used" {
 		t.Fatalf("status %s %v", final.Status, err)
+	}
+}
+
+func TestTicketPages(t *testing.T) {
+	s, db := newTestReservationStore(t)
+	ctx := context.Background()
+	_, err := db.Exec(`WITH RECURSIVE nums(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM nums WHERE n<205)
+ INSERT INTO reservations(schedule_id,customer_name,customer_email,customer_tel,status)
+ SELECT ?,'ページ試験','page@example.com','09011112222','confirmed' FROM nums`, testScheduleID(t, db))
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err := s.AdminTickets(ctx, "ページ試験", "none", testShowDate, 11)
+	if err != nil || page.Total != 205 || page.Pages != 11 || len(page.Items) != 5 {
+		t.Fatalf("page %d/%d total=%d rows=%d: %v", page.Page, page.Pages, page.Total, len(page.Items), err)
+	}
+	empty, err := s.AdminTickets(ctx, "ページ試験", "none", "2026-05-16", 1)
+	if err != nil || empty.Total != 0 {
+		t.Fatal("date filter", err)
 	}
 }

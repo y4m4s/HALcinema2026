@@ -201,19 +201,36 @@ func (s *reservationStore) customerTicket(ctx context.Context, id int64, channel
 
 // ---- 管理者側 ----
 
-func (s *reservationStore) AdminTickets(ctx context.Context, query, ticketStatus string) ([]ticketAdminListItem, error) {
+type ticketPage struct {
+	Items []ticketAdminListItem `json:"items"`
+	Total int                   `json:"total"`
+	Page  int                   `json:"page"`
+	Pages int                   `json:"pages"`
+}
+
+func (s *reservationStore) AdminTickets(ctx context.Context, query, ticketStatus, date string, page int) (ticketPage, error) {
+	const size = 20
+	result := ticketPage{Items: []ticketAdminListItem{}}
+	if page < 1 {
+		return result, validationError("ページ番号が正しくありません。")
+	}
+	if date != "" {
+		if _, err := time.Parse("2006-01-02", date); err != nil {
+			return result, validationError("上映日が正しくありません。")
+		}
+	}
 	query = strings.TrimSpace(query)
-	if len(query) > 100 {
-		return nil, validationError("検索語が長すぎます。")
+	if exceedsRunes(query, 100) {
+		return result, validationError("検索語が長すぎます。")
 	}
 	if ticketStatus != "" && ticketStatus != "none" && ticketStatus != "issued" && ticketStatus != "reissued" {
-		return nil, validationError("発券状態を確認してください。")
+		return result, validationError("発券状態を確認してください。")
 	}
 	if err := s.expireStaleSeatHolds(ctx, time.Now().UTC().Format(time.RFC3339)); err != nil {
-		return nil, err
+		return result, err
 	}
 	like := "%" + query + "%"
-	rows, err := s.db.QueryContext(ctx, `SELECT * FROM (
+	filtered := ` FROM (
 		SELECT r.reservation_no, r.status, r.customer_name, m.title, scr.name, sch.start_at,
 		       COALESCE((SELECT status FROM payments WHERE reservation_id = r.id ORDER BY id DESC LIMIT 1), ''),
 		       (SELECT COUNT(*) FROM ticket_issues ti WHERE ti.reservation_id = r.id) AS issue_count,
@@ -225,18 +242,29 @@ func (s *reservationStore) AdminTickets(ctx context.Context, query, ticketStatus
 		  JOIN movies m ON m.id = sch.movie_id
 		  JOIN screens scr ON scr.id = sch.screen_id
 		 WHERE r.status IN ('confirmed', 'used')
-		   AND (? = '' OR r.reservation_no LIKE ? OR r.customer_name LIKE ? OR r.customer_email LIKE ? OR r.customer_tel LIKE ?)
+		   AND (?='' OR date(sch.start_at,'+9 hours')=?) AND (? = '' OR r.reservation_no LIKE ? OR r.customer_name LIKE ? OR r.customer_email LIKE ? OR r.customer_tel LIKE ?)
 		) WHERE (? = ''
 		     OR (? = 'none' AND has_active = 0)
 		     OR (? = 'issued' AND has_active = 1 AND issue_count = 1)
 		     OR (? = 'reissued' AND has_active = 1 AND issue_count > 1))
-		ORDER BY created_at DESC, rid DESC LIMIT 200`,
-		query, like, like, like, like, ticketStatus, ticketStatus, ticketStatus, ticketStatus)
+`
+	args := []any{date, date, query, like, like, like, like, ticketStatus, ticketStatus, ticketStatus, ticketStatus}
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return nil, err
+		return result, err
+	}
+	defer tx.Rollback()
+	if err := tx.QueryRowContext(ctx, "SELECT COUNT(*)"+filtered, args...).Scan(&result.Total); err != nil {
+		return result, err
+	}
+	result.Pages = max(1, (result.Total+size-1)/size)
+	result.Page = min(page, result.Pages)
+	rows, err := tx.QueryContext(ctx, "SELECT *"+filtered+" ORDER BY created_at DESC,rid DESC LIMIT ? OFFSET ?", append(args, size, (result.Page-1)*size)...)
+	if err != nil {
+		return result, err
 	}
 	defer rows.Close()
-	items := []ticketAdminListItem{}
+
 	for rows.Next() {
 		var item ticketAdminListItem
 		var hasActive bool
@@ -244,7 +272,7 @@ func (s *reservationStore) AdminTickets(ctx context.Context, query, ticketStatus
 		var rid int64
 		if err := rows.Scan(&item.ReservationNo, &item.Status, &item.CustomerName, &item.MovieTitle, &item.Screen, &item.StartAt,
 			&item.PaymentStatus, &item.IssueCount, &item.LastIssuedAt, &hasActive, &createdAt, &rid); err != nil {
-			return nil, err
+			return result, err
 		}
 		switch {
 		case !hasActive:
@@ -254,9 +282,9 @@ func (s *reservationStore) AdminTickets(ctx context.Context, query, ticketStatus
 		default:
 			item.TicketStatus = "issued"
 		}
-		items = append(items, item)
+		result.Items = append(result.Items, item)
 	}
-	return items, rows.Err()
+	return result, rows.Err()
 }
 
 func (s *reservationStore) AdminTicket(ctx context.Context, no string) (ticketView, error) {

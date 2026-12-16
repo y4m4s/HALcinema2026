@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 )
@@ -42,7 +43,12 @@ func registerTicketRoutes(api *gin.RouterGroup, reservations *reservationStore, 
 func registerTicketAdminRoutes(admin *gin.RouterGroup, reservations *reservationStore) {
 	group := admin.Group("/tickets")
 	group.GET("", func(c *gin.Context) {
-		items, err := reservations.AdminTickets(c.Request.Context(), c.Query("q"), c.Query("ticketStatus"))
+		page, err := strconv.Atoi(c.DefaultQuery("page", "1"))
+		if err != nil {
+			writeAPIError(c, 400, "ページ番号が正しくありません。")
+			return
+		}
+		items, err := reservations.AdminTickets(c.Request.Context(), c.Query("q"), c.Query("ticketStatus"), c.Query("date"), page)
 		if err != nil {
 			writeTicketError(c, err)
 			return

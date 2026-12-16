@@ -26,11 +26,11 @@ export type TicketVerifyResult = {
 }
 
 // GET /api/admin/tickets
-export function listTickets(filters: { q?: string; ticketStatus?: TicketStatusFilter }) {
-  const params = new URLSearchParams()
+export function listTickets(filters: { page: number; date: string; q?: string; ticketStatus?: TicketStatusFilter }) {
+  const params = new URLSearchParams({ page: String(filters.page), date: filters.date })
   if (filters.q) params.set('q', filters.q)
   if (filters.ticketStatus) params.set('ticketStatus', filters.ticketStatus)
-  return request<AdminTicketListItem[]>(`${BASE}?${params}`)
+  return request<{ items: AdminTicketListItem[]; total: number; pages: number; page: number }>(`${BASE}?${params}`)
 }
 
 // GET /api/admin/tickets/{reservationNo}

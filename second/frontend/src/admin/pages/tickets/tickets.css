@@ -79,3 +79,15 @@
   .ticket-admin__verify-form { flex-direction: column; }
 }
 .ticket-admin__no:disabled { cursor: not-allowed; opacity: 0.6; }
+
+.ticket-admin__pagination, .ticket-admin__pagination label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 13px;
+}
+.ticket-admin__pagination { margin-top: 12px; }
+.ticket-admin__pagination input { width: auto; }
+.ticket-admin__pagination span { margin-left: auto; }
+.ticket-admin__pagination button:disabled { opacity: .45; cursor: default; }

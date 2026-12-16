@@ -35,6 +35,10 @@ function errorMessage(error: unknown) {
 export function TicketsPage() {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<TicketStatusFilter>('')
+  const [page, setPage] = useState(1)
+  const [pages, setPages] = useState(1)
+  const [total, setTotal] = useState(0)
+  const [date, setDate] = useState('')
   const [items, setItems] = useState<AdminTicketListItem[]>([])
   const [loading, setLoading] = useState(true)
   const [listError, setListError] = useState('')
@@ -57,8 +61,13 @@ export function TicketsPage() {
       setLoading(true)
       setListError('')
       try {
-        const result = await listTickets({ q: query.trim(), ticketStatus: filter })
-        if (!cancelled) setItems(result)
+        const result = await listTickets({ q: query.trim(), ticketStatus: filter, date, page })
+        if (!cancelled) {
+          setItems(result.items)
+          setPages(result.pages)
+          setPage(result.page)
+          setTotal(result.total)
+        }
       } catch (error) {
         if (!cancelled) setListError(errorMessage(error))
       } finally {
@@ -66,7 +75,7 @@ export function TicketsPage() {
       }
     }, 250)
     return () => { cancelled = true; window.clearTimeout(timer) }
-  }, [query, filter, listReload])
+  }, [query, filter, date, page, listReload])
 
   useEffect(() => {
     if (!selectedNo) return
@@ -183,19 +192,27 @@ export function TicketsPage() {
                 value={query}
                 maxLength={100}
                 placeholder="予約番号・氏名・メール・電話番号"
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => { setQuery(event.target.value); setPage(1) }}
               />
             </label>
             <div className="admin-filter" role="group" aria-label="発券状態で絞り込み">
               {FILTERS.map((item) => (
-                <button key={item.value || 'all'} type="button" className="admin-filter__item" aria-pressed={filter === item.value} onClick={() => setFilter(item.value)}>
+                <button key={item.value || 'all'} type="button" className="admin-filter__item" aria-pressed={filter === item.value} onClick={() => { setFilter(item.value); setPage(1) }}>
                   {item.label}
                 </button>
               ))}
             </div>
           </div>
+          <div className="ticket-admin__pagination">
+            <label>上映日 <input type="date" className="admin-input" value={date}
+              onChange={e => { setDate(e.target.value); setPage(1) }} /></label>
+            {date && <button className="admin-link" onClick={() => { setDate(''); setPage(1) }}>日付を解除</button>}
+            <span aria-live="polite">{loading ? '検索中…' : `全${total}件 ${page} / ${pages}ページ`}</span>
+            <button className="admin-link" disabled={loading || page <= 1} onClick={() => setPage(page - 1)}>前へ</button>
+            <button className="admin-link" disabled={loading || page >= pages} onClick={() => setPage(page + 1)}>次へ</button>
+          </div>
           {listError && <p className="admin-alert admin-alert--error">{listError}</p>}
-          <div className="admin-table-wrap ticket-admin__table">
+          <div key={page} className="admin-table-wrap ticket-admin__table">
             <table className="admin-table">
               <thead>
                 <tr>
