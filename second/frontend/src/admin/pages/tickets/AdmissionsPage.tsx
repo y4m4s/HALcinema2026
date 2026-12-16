@@ -57,6 +57,13 @@ export function AdmissionsPage() {
     refresh()
   }
 
+  // 続けて受付できるよう、同じ上映日なら選択中の上映回と検索語を残す。
+  function handleAdmit(day: string) {
+    if (day !== date) { changeDate(day); return }
+    setNotice('')
+    refresh()
+  }
+
   const report = data?.date === date ? data.report : undefined
   const byId = new Map(report?.showings.map(item => [item.id, item]))
   const entries = report?.history.filter(item => (!selected || item.scheduleId === selected) &&
@@ -65,7 +72,7 @@ export function AdmissionsPage() {
   return <AdminLayout active="admissions" eyebrow="ADMIN / ADMISSIONS" title={ADMIN_SCREEN_NAMES.admissions}
     actions={<a className="admin-btn admin-btn--secondary" href="/admin/tickets">発券管理へ</a>}>
     <div className="admission-page">
-      <TicketVerifyCard key={scanKey} onAdmit={changeDate} />
+      <TicketVerifyCard key={scanKey} onAdmit={handleAdmit} />
       <section className="admin-card admission-panel">
         <div className="admission-tools">
           <h2>上映回別の入場状況</h2>
@@ -84,8 +91,8 @@ export function AdmissionsPage() {
               <td><button className="admin-link" aria-pressed={selected === show.id} onClick={() => {
                 setSelected(selected === show.id ? 0 : show.id); setQuery('')
               }}>{showingLabel(show)}</button></td>
-              <td>{show.reserved}席</td><td>{show.admitted}席</td><td>{show.reserved - show.admitted}席</td>
-              <td>{show.reserved ? <><progress aria-label="入場率" max={show.reserved} value={show.admitted} /> {Math.floor(show.admitted * 100 / show.reserved)}%</> : '—'}</td>
+              <td data-label="予約">{show.reserved}席</td><td data-label="入場済み">{show.admitted}席</td><td data-label="未入場">{show.reserved - show.admitted}席</td>
+              <td data-label="入場率">{show.reserved ? <><progress aria-label="入場率" max={show.reserved} value={show.admitted} /> {Math.floor(show.admitted * 100 / show.reserved)}%</> : '—'}</td>
             </tr>)}</tbody>
           </table>
         </div> : <p>この日の公開上映回はありません。</p>)}
@@ -101,10 +108,10 @@ export function AdmissionsPage() {
           <table className="admin-table">
             <thead><tr><th>入場日時・担当者</th><th>上映回</th><th>座席</th><th>予約番号・発券番号</th><th>状態・訂正履歴</th></tr></thead>
             <tbody>{entries.map(entry => <tr key={entry.id}>
-              <td>{formatJstDateTime(entry.admittedAt)}<br/>{entry.operator}</td>
-              <td>{showingLabel(byId.get(entry.scheduleId))}</td><td>{entry.seat}</td>
-              <td>{entry.reservationNo}<br/>{entry.issueNo}</td>
-              <td>{entry.correctedAt ? <>訂正済み ／ {formatJstDateTime(entry.correctedAt)} ／ {entry.correctedBy}<br/>{entry.reason}</> :
+              <td data-label="入場日時・担当者">{formatJstDateTime(entry.admittedAt)}<br/>{entry.operator}</td>
+              <td data-label="上映回">{showingLabel(byId.get(entry.scheduleId))}</td><td data-label="座席">{entry.seat}</td>
+              <td data-label="予約番号・発券番号">{entry.reservationNo}<br/>{entry.issueNo}</td>
+              <td data-label="状態・訂正履歴">{entry.correctedAt ? <>訂正済み ／ {formatJstDateTime(entry.correctedAt)} ／ {entry.correctedBy}<br/>{entry.reason}</> :
                 <>入場済み <button className="admin-link" disabled={!!error} onClick={() => setEditing(entry)}>訂正する</button></>}</td>
             </tr>)}</tbody>
           </table>

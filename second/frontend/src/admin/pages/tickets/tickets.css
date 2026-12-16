@@ -116,5 +116,16 @@
 .admission-scroll th { position: sticky; top: 0; background: var(--bg2); }
 .admission-scroll progress { width: 80px; accent-color: var(--accent2); }
 .admission-scroll .admin-link { text-align: left; }
+.admission-page button.admin-link,
+.ticket-admin button.admin-link { padding: 0; border: 0; background: none; font-family: inherit; cursor: pointer; }
+.admission-page button.admin-link:disabled { opacity: .45; cursor: default; text-decoration: none; }
+/* 狭い画面では表の見出しが隠れるため、各項目の前に名前を出す。 */
+@media (max-width: 768px) {
+  .admission-scroll .admin-table tr { grid-template-columns: minmax(0, 1fr); }
+  .admission-scroll .admin-table td:not(.admin-table__poster) { grid-column: 1; }
+  .admission-scroll .admin-table td[data-label]::before { content: attr(data-label) '：'; color: var(--text2); }
+  .admission-scroll tr.is-selected { background: rgba(74,159,212,.15); }
+  .admission-scroll tr.is-selected td { background: none; }
+}
 .admission-page .ticket-admin__verify-result { gap: 10px; font-size: 15px; }
 .admission-page .ticket-admin__verify-result button { order: 1; justify-self: start; }
